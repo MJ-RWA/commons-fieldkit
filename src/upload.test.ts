@@ -42,6 +42,9 @@ describe('Commons upload', () => {
     const result = await uploadToCommons(photo)
     expect(result.url).toBe('https://commons.wikimedia.org/wiki/File:Community_event.jpg')
     expect(fetchMock).toHaveBeenCalledTimes(2)
+    for (const [requestUrl] of fetchMock.mock.calls) {
+      expect(String(requestUrl)).toContain('crossorigin=')
+    }
     const body = fetchMock.mock.calls[1][1]?.body as FormData
     expect(body.get('stash')).toBeNull()
     expect(body.get('ignorewarnings')).toBe('0')
