@@ -23,6 +23,7 @@ function jsonResponse(data: unknown, status = 200) {
 describe('Commons upload', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     mockedGetToken.mockResolvedValue('test-access-token')
   })
 
@@ -44,7 +45,9 @@ describe('Commons upload', () => {
     const body = fetchMock.mock.calls[1][1]?.body as FormData
     expect(body.get('stash')).toBeNull()
     expect(body.get('ignorewarnings')).toBe('0')
-    expect(body.get('file')).toBe(photo.blob)
+    const uploadedFile = body.get('file')
+    expect(uploadedFile).toBeInstanceOf(Blob)
+    expect(await (uploadedFile as Blob).text()).toBe(await photo.blob.text())
   })
 
   it('surfaces nested Commons warnings and never retries them', async () => {
