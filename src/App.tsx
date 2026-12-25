@@ -6,6 +6,11 @@ type PhotoWithUrl = DraftPhoto & { previewUrl: string }
 
 const formatBytes = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 const titleFromFileName = (fileName: string) => fileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || fileName
+const getMissingMetadata = (photo: Pick<DraftPhoto, 'title' | 'description' | 'categories'>) => [
+  !photo.title.trim() ? 'Commons title' : '',
+  !photo.description.trim() ? 'description' : '',
+  photo.categories.length === 0 ? 'at least one category' : '',
+].filter(Boolean)
 
 export default function App() {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -31,6 +36,9 @@ export default function App() {
 
   const active = photos.find((photo) => photo.id === activeId) ?? null
   const visiblePhotos = photos.filter((photo) => `${photo.title} ${photo.name}`.toLowerCase().includes(query.toLowerCase()))
+  const readyCount = photos.filter((photo) => getMissingMetadata(photo).length === 0).length
+  const needsDetailsCount = photos.length - readyCount
+  const activeMissing = active ? getMissingMetadata(active) : []
 
   async function addFiles(fileList: FileList | File[]) {
     const files = Array.from(fileList).filter((file) => file.type.startsWith('image/'))
@@ -110,7 +118,7 @@ export default function App() {
           </div>
           <div className="grid grid-cols-2 gap-3 sm:min-w-[310px]">
             <div className="rounded-2xl border border-[#e8ebe4] bg-white p-4"><div className="text-[11px] font-semibold uppercase tracking-wider text-[#8b9589]">In your workspace</div><div className="mt-2 text-2xl font-semibold tracking-tight">{photos.length.toString().padStart(2, '0')} <span className="text-sm font-medium text-[#8b9589]">photos</span></div></div>
-            <div className="rounded-2xl border border-[#e8ebe4] bg-white p-4"><div className="text-[11px] font-semibold uppercase tracking-wider text-[#8b9589]">Connection</div><div className="mt-2 flex items-center gap-2 text-sm font-semibold"><CloudOff size={16} className="text-[#63866a]" /> Offline-ready</div></div>
+            <div className="rounded-2xl border border-[#e8ebe4] bg-white p-4"><div className="text-[11px] font-semibold uppercase tracking-wider text-[#8b9589]">Metadata ready</div><div className="mt-2 text-2xl font-semibold tracking-tight">{readyCount.toString().padStart(2, '0')} <span className="text-sm font-medium text-[#8b9589]">of {photos.length}</span></div><div className="mt-1 text-[10px] text-[#899187]">{needsDetailsCount} {needsDetailsCount === 1 ? 'photo needs' : 'photos need'} details</div></div>
           </div>
         </section>
 
@@ -130,7 +138,7 @@ export default function App() {
               </button>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                {visiblePhotos.map((photo) => <button key={photo.id} onClick={() => setActiveId(photo.id)} className={`group relative overflow-hidden rounded-2xl border text-left transition ${activeId === photo.id ? 'border-[#527b5b] ring-2 ring-[#527b5b]/15' : 'border-[#edf0ea] hover:border-[#b8c9b8]'}`}><div className="aspect-[4/3] overflow-hidden bg-[#f1f3ee]"><img src={photo.previewUrl} alt={photo.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /></div><div className="p-3"><div className="truncate text-xs font-semibold">{photo.title || photo.name}</div><div className="mt-1 text-[10px] text-[#929b90]">{formatBytes(photo.size)} · {photo.description ? 'Details added' : 'Needs details'}</div></div>{activeId === photo.id && <span className="absolute right-2 top-2 rounded-full bg-[#244c3a] p-1.5 text-white"><Check size={12} /></span>}</button>)}
+                {visiblePhotos.map((photo) => <button key={photo.id} onClick={() => setActiveId(photo.id)} className={`group relative overflow-hidden rounded-2xl border text-left transition ${activeId === photo.id ? 'border-[#527b5b] ring-2 ring-[#527b5b]/15' : 'border-[#edf0ea] hover:border-[#b8c9b8]'}`}><div className="aspect-[4/3] overflow-hidden bg-[#f1f3ee]"><img src={photo.previewUrl} alt={photo.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /></div><div className="p-3"><div className="truncate text-xs font-semibold">{photo.title || photo.name}</div><div className="mt-1 text-[10px] text-[#929b90]">{formatBytes(photo.size)} · {getMissingMetadata(photo).length === 0 ? 'Ready' : getMissingMetadata(photo).length + ' details missing'}</div></div>{activeId === photo.id && <span className="absolute right-2 top-2 rounded-full bg-[#244c3a] p-1.5 text-white"><Check size={12} /></span>}</button>)}
                 <button onClick={() => inputRef.current?.click()} className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#d7dfd4] bg-[#fafbf8] text-[#7a8b78] transition hover:border-[#8ba993] hover:bg-[#f3f7f1]"><ImagePlus size={21} /><span className="text-[11px] font-semibold">Add more</span></button>
               </div>
             )}
@@ -146,7 +154,7 @@ export default function App() {
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Description</span><textarea value={active.description} onChange={(event) => void updateActive({ description: event.target.value })} placeholder="What is happening in this photograph? Include useful context..." rows={4} className="w-full resize-y rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs leading-5 outline-none transition placeholder:text-[#aab2a7] focus:border-[#8ba993]" /></label>
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Description language</span><span className="relative block"><Languages size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#89978a]" /><select value={active.language} onChange={(event) => void updateActive({ language: event.target.value })} className="w-full appearance-none rounded-xl border border-[#e5eae2] bg-[#fcfdfa] py-3 pl-9 pr-3 text-xs outline-none focus:border-[#8ba993]"><option value="en">English</option><option value="fr">Français</option><option value="sw">Kiswahili</option><option value="yo">Yorùbá</option><option value="ha">Hausa</option><option value="ig">Igbo</option><option value="pcm">Naijá</option><option value="pt">Português</option></select></span></label>
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Categories <span className="font-normal text-[#9ba49a]">(one per line)</span></span><textarea value={active.categories.join('\n')} onChange={(event) => void updateActive({ categories: event.target.value.split('\n').map((value) => value.trim()).filter(Boolean) })} placeholder="People of Nigeria\nCommunity events" rows={3} className="w-full resize-y rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs leading-5 outline-none transition placeholder:text-[#aab2a7] focus:border-[#8ba993]" /></label>
-                <div className="flex items-start gap-2 rounded-xl bg-[#f0f5ee] p-3 text-[10px] leading-4 text-[#59715c]"><ShieldCheck size={14} className="mt-0.5 shrink-0" /> Changes are saved to this browser as you edit. Nothing is uploaded to Wikimedia yet.</div>
+                <div className="rounded-xl p-3 text-[10px] leading-4" style={{ backgroundColor: activeMissing.length === 0 ? '#edf6ed' : '#fff7e8', color: activeMissing.length === 0 ? '#416b50' : '#85652d' }}><div className="flex items-center gap-2 font-semibold">{activeMissing.length === 0 ? <Check size={14} /> : <ShieldCheck size={14} />}{activeMissing.length === 0 ? 'Metadata complete' : 'Needs a little more detail'}</div>{activeMissing.length > 0 && <p className="mt-1">Add {activeMissing.join(', ')} to mark this photo as ready.</p>}<p className="mt-1 opacity-80">Changes are saved to this browser as you edit. Nothing is uploaded to Wikimedia yet.</p></div>
               </div> : <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl bg-[#f8faf6] px-5 text-center"><FolderOpen size={25} className="text-[#9aaa98]" /><p className="mt-3 text-sm font-semibold">Select a photo to begin</p><p className="mt-1 max-w-[220px] text-xs leading-5 text-[#929b90]">Choose an image from your workspace to add its description and categories.</p></div>}
             </section>
             <section className="rounded-[22px] bg-[#244c3a] p-5 text-white"><div className="flex items-center gap-2 text-sm font-semibold"><Globe2 size={17} /> Built for the field</div><p className="mt-2 text-xs leading-5 text-white/70">Prepare contributions wherever the work happens. Connect and upload when you are ready.</p><div className="mt-4 flex items-center justify-between border-t border-white/15 pt-3 text-[10px] text-white/65"><span className="inline-flex items-center gap-1.5"><Wifi size={12} /> Offline-first foundation</span><span>v0.1.0</span></div></section>
