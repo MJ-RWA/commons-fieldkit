@@ -23,6 +23,7 @@ export default function App() {
   const [uploadBusy, setUploadBusy] = useState(false)
   const [uploadError, setUploadError] = useState<UserFriendlyUploadError | null>(null)
   const [view, setView] = useState<'workspace' | 'uploaded'>('workspace')
+  const [existingUploadUrl, setExistingUploadUrl] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -103,6 +104,33 @@ export default function App() {
       return next
     })
     setNotice('Draft removed from this device.')
+  }
+
+  async function markActiveAsUploaded() {
+    if (!active) return
+    let url: URL
+    try {
+      url = new URL(existingUploadUrl.trim())
+    } catch {
+      setNotice('Enter the Wikimedia Commons file page URL first.')
+      return
+    }
+    if (url.hostname !== 'commons.wikimedia.org' || !url.pathname.startsWith('/wiki/File:')) {
+      setNotice('Use the Wikimedia Commons File page URL for this photo.')
+      return
+    }
+    const uploadedPhoto = { ...active, uploadedAt: Date.now(), uploadedUrl: url.toString(), uploadedTitle: active.title }
+    setPhotos((current) => current.map((photo) => photo.id === active.id ? uploadedPhoto : photo))
+    setView('uploaded')
+    setExistingUploadUrl('')
+    setNotice('Moved this existing Commons upload to your Uploaded history.')
+    const { previewUrl, ...stored } = uploadedPhoto
+    void previewUrl
+    try {
+      await saveDraft(stored)
+    } catch {
+      setNotice('Moved for this session, but FieldKit could not save the uploaded status locally.')
+    }
   }
 
   async function uploadActive() {
@@ -192,7 +220,7 @@ export default function App() {
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Author</span><input value={active.author || ''} onChange={(event) => void updateActive({ author: event.target.value })} placeholder="Photographer or rights holder" className="w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs outline-none focus:border-[#8ba993]" /></label>
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Date created</span><input value={active.date || ''} onChange={(event) => void updateActive({ date: event.target.value })} placeholder="YYYY-MM-DD or explain if unknown" className="w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs outline-none focus:border-[#8ba993]" /></label>
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Source</span><input value={active.source || ''} onChange={(event) => void updateActive({ source: event.target.value })} placeholder="{{own}} or a source URL / reference" className="w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs outline-none focus:border-[#8ba993]" /></label>
-                <section className="rounded-xl border border-[#e5eae2] p-3"><h3 className="text-xs font-semibold">Upload review</h3><p className="mt-2 break-all text-[10px] text-[#667366]">Filename: {active.name}</p><p className="mt-1 text-[10px] text-[#667366]">Title: {active.title || '—'} · Language: {active.language}</p><p className="mt-1 text-[10px] text-[#667366]">Description: {active.description || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Categories: {active.categories.join(', ') || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Author: {active.author || '—'} · Date: {active.date || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Source: {active.source || '—'}</p><label className="mt-3 block text-xs font-semibold">License<select value={active.license || ''} onChange={(event) => void updateActive({ license: event.target.value, contributorConfirmed: false })} className="mt-2 w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs"><option value="">Choose a license</option>{licenses.map((license) => <option key={license.id} value={license.id}>{license.label}</option>)}</select></label><label className="mt-3 flex items-start gap-2 text-[11px] leading-4"><input type="checkbox" checked={!!active.contributorConfirmed} onChange={(event) => void updateActive({ contributorConfirmed: event.target.checked })} />I am the rights holder or authorized to contribute this work under the selected license.</label>{validateUpload(active).length > 0 && <p className="mt-2 text-[10px] text-[#85652d]">Complete {validateUpload(active).join(', ')} before uploading.</p>}<button type="button" disabled={uploadBusy || validateUpload(active).length > 0} onClick={() => void uploadActive()} className="mt-3 w-full rounded-full bg-[#244c3a] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{uploadBusy ? 'Uploading…' : 'Upload to Wikimedia Commons'}</button>{uploadError && <div role="alert" className="mt-3 rounded-xl border border-[#ead8d2] bg-[#fff8f5] p-3 text-left"><div className="text-xs font-semibold text-[#8e3f32]">{uploadError.title}</div><p className="mt-1 text-[11px] leading-5 text-[#6f514a]">{uploadError.message}</p><p className="mt-2 text-[11px] leading-5 text-[#6f514a]"><span className="font-semibold">What to do: </span>{uploadError.nextStep}</p>{uploadError.title === "Commons couldn't verify this photo" && <a className="mt-2 inline-block text-[11px] font-semibold text-[#416b50] underline" href="https://commons.wikimedia.org/wiki/Special:UploadWizard" target="_blank" rel="noreferrer">Open Wikimedia Commons Upload Wizard</a>}</div>}</section>
+                <section className="rounded-xl border border-[#e5eae2] p-3"><h3 className="text-xs font-semibold">Upload review</h3><p className="mt-2 break-all text-[10px] text-[#667366]">Filename: {active.name}</p><p className="mt-1 text-[10px] text-[#667366]">Title: {active.title || '—'} · Language: {active.language}</p><p className="mt-1 text-[10px] text-[#667366]">Description: {active.description || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Categories: {active.categories.join(', ') || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Author: {active.author || '—'} · Date: {active.date || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Source: {active.source || '—'}</p><label className="mt-3 block text-xs font-semibold">License<select value={active.license || ''} onChange={(event) => void updateActive({ license: event.target.value, contributorConfirmed: false })} className="mt-2 w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs"><option value="">Choose a license</option>{licenses.map((license) => <option key={license.id} value={license.id}>{license.label}</option>)}</select></label><label className="mt-3 flex items-start gap-2 text-[11px] leading-4"><input type="checkbox" checked={!!active.contributorConfirmed} onChange={(event) => void updateActive({ contributorConfirmed: event.target.checked })} />I am the rights holder or authorized to contribute this work under the selected license.</label>{validateUpload(active).length > 0 && <p className="mt-2 text-[10px] text-[#85652d]">Complete {validateUpload(active).join(', ')} before uploading.</p>}<details className="mt-3 rounded-lg bg-[#f8faf6] p-3"><summary className="cursor-pointer text-[11px] font-semibold text-[#527b5b]">Already uploaded this photo?</summary><p className="mt-2 text-[10px] leading-4 text-[#7b8879]">If you uploaded it before this FieldKit update, paste its Commons file page link to move it into Uploaded history without uploading it again.</p><input value={existingUploadUrl} onChange={(event) => setExistingUploadUrl(event.target.value)} placeholder="https://commons.wikimedia.org/wiki/File:..." className="mt-2 w-full rounded-lg border border-[#e5eae2] bg-white p-2.5 text-[10px] outline-none focus:border-[#8ba993]" /><button type="button" onClick={() => void markActiveAsUploaded()} disabled={!existingUploadUrl.trim()} className="mt-2 w-full rounded-full border border-[#dce5d9] px-3 py-2 text-[10px] font-semibold text-[#416b50] disabled:opacity-40">Move to Uploaded history</button></details><button type="button" disabled={uploadBusy || validateUpload(active).length > 0} onClick={() => void uploadActive()} className="mt-3 w-full rounded-full bg-[#244c3a] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{uploadBusy ? 'Uploading…' : 'Upload to Wikimedia Commons'}</button>{uploadError && <div role="alert" className="mt-3 rounded-xl border border-[#ead8d2] bg-[#fff8f5] p-3 text-left"><div className="text-xs font-semibold text-[#8e3f32]">{uploadError.title}</div><p className="mt-1 text-[11px] leading-5 text-[#6f514a]">{uploadError.message}</p><p className="mt-2 text-[11px] leading-5 text-[#6f514a]"><span className="font-semibold">What to do: </span>{uploadError.nextStep}</p>{uploadError.title === "Commons couldn't verify this photo" && <a className="mt-2 inline-block text-[11px] font-semibold text-[#416b50] underline" href="https://commons.wikimedia.org/wiki/Special:UploadWizard" target="_blank" rel="noreferrer">Open Wikimedia Commons Upload Wizard</a>}</div>}</section>
                 <div className="rounded-xl p-3 text-[10px] leading-4" style={{ backgroundColor: activeMissing.length === 0 ? '#edf6ed' : '#fff7e8', color: activeMissing.length === 0 ? '#416b50' : '#85652d' }}><div className="flex items-center gap-2 font-semibold">{activeMissing.length === 0 ? <Check size={14} /> : <ShieldCheck size={14} />}{activeMissing.length === 0 ? 'Metadata complete' : 'Needs a little more detail'}</div>{activeMissing.length > 0 && <p className="mt-1">Add {activeMissing.join(', ')} to mark this photo as ready.</p>}<p className="mt-1 opacity-80">Changes are saved to this browser as you edit. Nothing is uploaded to Wikimedia yet.</p></div>
               </div>) : <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl bg-[#f8faf6] px-5 text-center"><FolderOpen size={25} className="text-[#9aaa98]" /><p className="mt-3 text-sm font-semibold">Select a photo to begin</p><p className="mt-1 max-w-[220px] text-xs leading-5 text-[#929b90]">Choose an image from your workspace to add its description and categories.</p></div>}
             </section>
