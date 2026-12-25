@@ -45,6 +45,9 @@ describe('Commons upload', () => {
     const body = fetchMock.mock.calls[1][1]?.body as FormData
     expect(body.get('stash')).toBeNull()
     expect(body.get('ignorewarnings')).toBe('0')
+    expect(String(body.get('text'))).toContain('|author=Mekjah Bassey')
+    expect(String(body.get('text'))).toContain('|date=2026-12-25')
+    expect(String(body.get('text'))).toContain('|source={{own}}')
     const uploadedFile = body.get('file')
     expect(uploadedFile).toBeInstanceOf(Blob)
     expect(await (uploadedFile as Blob).text()).toBe(await photo.blob.text())
