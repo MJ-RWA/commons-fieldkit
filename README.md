@@ -19,14 +19,26 @@ Commons FieldKit is an independent, offline-first workspace for preparing photog
 
 ```bash
 npm install
+Copy-Item .env.example .env
 npm run dev
 ```
 
 Run a production build with `npm run build`.
 
+## Wikimedia OAuth setup
+
+The app uses Wikimedia Commons OAuth 2.0 with Authorization Code + PKCE. The client application key is public; never add a client secret to this frontend.
+
+1. Copy `.env.example` to `.env`.
+2. Keep the registered client key in `VITE_WIKIMEDIA_CLIENT_ID`.
+3. Set `VITE_WIKIMEDIA_REDIRECT_URI` to the exact callback URL registered with Wikimedia (local development defaults to `http://localhost:5173/oauth/callback`).
+4. Restart the Vite dev server after changing environment variables.
+
+OAuth tokens are kept in tab-scoped `sessionStorage`, separate from photo drafts in IndexedDB. Disconnecting clears the local session. Users can also revoke the grant from their Wikimedia account settings.
+
 ## Current limitations
 
-This is the first MVP foundation. Wikimedia OAuth and actual Commons uploads are not implemented yet. Files and metadata currently remain in the browser's local IndexedDB. Uploading will be a separate, explicit workflow with user review and Wikimedia's licensing and metadata requirements.
+The OAuth connection identifies the Wikimedia account and prepares authenticated API access. Actual Commons uploads are not implemented yet. Files and metadata remain in the browser's local IndexedDB. Uploading will be a separate, explicit workflow with user review and Wikimedia's licensing and metadata requirements. The registered localhost callback is for development; a production deployment needs its own exact callback URL approved in the Wikimedia consumer settings.
 
 ## Privacy
 
