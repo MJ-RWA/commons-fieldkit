@@ -2,8 +2,8 @@ import { getValidWikimediaAccessToken } from './auth'
 import type { DraftPhoto } from './storage'
 
 export const licenses = [
-  { id: 'cc-by-sa-4.0', label: 'Creative Commons Attribution-ShareAlike 4.0', wikitext: '{{self|cc-by-sa-4.0}}' },
-  { id: 'cc-by-4.0', label: 'Creative Commons Attribution 4.0', wikitext: '{{self|cc-by-4.0}}' },
+  { id: 'cc-by-sa-4.0', label: 'Creative Commons Attribution-ShareAlike 4.0', wikitext: '{{cc-by-sa-4.0}}' },
+  { id: 'cc-by-4.0', label: 'Creative Commons Attribution 4.0', wikitext: '{{cc-by-4.0}}' },
   { id: 'cc0', label: 'CC0 1.0 (public domain dedication)', wikitext: '{{Cc-zero}}' },
 ]
 
