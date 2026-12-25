@@ -48,6 +48,8 @@ describe('Commons upload', () => {
     expect(String(body.get('text'))).toContain('|author=Mekjah Bassey')
     expect(String(body.get('text'))).toContain('|date=2026-12-25')
     expect(String(body.get('text'))).toContain('|source={{own}}')
+    expect(String(body.get('text'))).toContain('[[Category:Community events in Akwa Ibom]]')
+    expect(String(body.get('text'))).not.toContain('\\\\n[[Category:')
     const uploadedFile = body.get('file')
     expect(uploadedFile).toBeInstanceOf(Blob)
     expect(await (uploadedFile as Blob).text()).toBe(await photo.blob.text())
