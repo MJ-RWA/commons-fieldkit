@@ -12,6 +12,7 @@ function makePhoto(overrides: Partial<DraftPhoto> = {}): DraftPhoto {
     type: 'image/jpeg', size: 3, blob: new Blob(['img']),
     description: 'A community event in Uyo.', categories: ['Community events in Akwa Ibom'],
     language: 'en', addedAt: 1, license: 'cc-by-4.0', contributorConfirmed: true,
+    author: 'Mekjah Bassey', date: '2026-12-25', source: '{{own}}',
     ...overrides,
   }
 }
@@ -27,7 +28,7 @@ describe('Commons upload', () => {
 
   it('blocks incomplete metadata, license selection, and missing confirmation', async () => {
     const photo = makePhoto({ title: ' ', description: '', categories: [], license: '', contributorConfirmed: false })
-    expect(validateUpload(photo)).toEqual(['Commons title', 'description', 'at least one category', 'license selection', 'contributor confirmation'])
+    expect(validateUpload(photo)).toEqual(['Commons title', 'description', 'at least one category', 'license selection', 'author', 'date created', 'source', 'contributor confirmation'])
     await expect(uploadToCommons(photo)).rejects.toThrow('Complete Commons title')
   })
 
