@@ -13,6 +13,9 @@ export function validateUpload(photo: DraftPhoto) {
     !photo.description.trim() ? 'description' : '',
     photo.categories.length === 0 ? 'at least one category' : '',
     !photo.license ? 'license selection' : '',
+    !photo.author?.trim() ? 'author' : '',
+    !photo.date?.trim() ? 'date created' : '',
+    !photo.source?.trim() ? 'source' : '',
     !photo.contributorConfirmed ? 'contributor confirmation' : '',
   ].filter(Boolean)
 }
@@ -70,7 +73,12 @@ export async function uploadToCommons(photo: DraftPhoto) {
   const csrf = tokenData.query?.tokens?.csrftoken
   if (!csrf) throw new Error('Commons did not provide an upload security token.')
 
-  const description = `{{ ${photo.language} | 1=${photo.description.trim()} }}
+  const description = `{{Information
+|description={{${photo.language}|1=${photo.description.trim()}}}
+|date=${photo.date!.trim()}
+|source=${photo.source!.trim()}
+|author=${photo.author!.trim()}
+}}
 
 == {{int:license-header}} ==
 ${license.wikitext}
