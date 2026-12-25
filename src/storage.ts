@@ -16,6 +16,9 @@ export interface DraftPhoto {
   source?: string
   date?: string
   contributorConfirmed?: boolean
+  uploadedAt?: number
+  uploadedUrl?: string
+  uploadedTitle?: string
 }
 
 const dbPromise = openDB('commons-fieldkit', 1, {
