@@ -142,7 +142,11 @@ export default function App() {
     const selected = workspacePhotos.filter((photo) => selectedIds.includes(photo.id))
     if (!selected.length) return
     setBatchBusy(true)
-    setBatchStatuses((current) => ({ ...current, ...Object.fromEntries(selected.map((photo) => [photo.id, 'waiting'])) }))
+    setBatchStatuses((current) => {
+      const next = { ...current }
+      selected.forEach((photo) => { next[photo.id] = 'waiting' })
+      return next
+    })
     setBatchErrors((current) => {
       const next = { ...current }
       selected.forEach((photo) => delete next[photo.id])
