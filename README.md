@@ -12,6 +12,8 @@ Commons FieldKit is an independent, offline-first workspace for preparing photog
 - IndexedDB draft persistence
 - Editable descriptions, language and categories
 - Responsive photo workspace
+- Wikimedia OAuth 2.0 Authorization Code flow with PKCE (public client)
+- Wikimedia account profile display and session-scoped connection state
 
 ## Getting started
 
