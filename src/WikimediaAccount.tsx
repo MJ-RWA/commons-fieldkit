@@ -34,13 +34,13 @@ export default function WikimediaAccount() {
   }
 
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className="flex items-center gap-2">
       {session ? (
         <>
           <span className="inline-flex max-w-[96px] sm:max-w-[150px] items-center gap-1.5 truncate rounded-full border border-[#dce8dc] bg-[#f1f7ef] px-3 py-2 text-[11px] font-semibold text-[#416b50]" title={`Connected as ${session.username}`}>
             <Check size={13} /> <span className="truncate">{session.username}</span>
           </span>
-          <button type="button" onClick={disconnect} className="inline-flex items-center gap-1 rounded-full border border-[#e8ebe4] px-3 py-2 text-[11px] font-semibold text-[#687367] transition hover:bg-[#f7f8f5]" title="Disconnect Wikimedia account">
+          <button type="button" onClick={disconnect} className="inline-flex items-center gap-1 rounded-full border border-[#e8ebe4] px-3 py-2 text-[11px] font-semibold text-[#687367] transition hover:bg-[#f7f8f5]" title="Disconnect Wikimedia account" aria-label="Disconnect Wikimedia account">
             <LogOut size={13} /><span className="hidden sm:inline">Disconnect</span>
           </button>
         </>
