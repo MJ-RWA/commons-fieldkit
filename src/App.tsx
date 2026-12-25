@@ -5,6 +5,7 @@ import { deleteDraft, getDrafts, saveDraft, type DraftPhoto } from './storage'
 type PhotoWithUrl = DraftPhoto & { previewUrl: string }
 
 const formatBytes = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+const titleFromFileName = (fileName: string) => fileName.replace(/\\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || fileName
 
 export default function App() {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -17,7 +18,7 @@ export default function App() {
     let alive = true
     getDrafts().then((items) => {
       if (!alive) return
-      const restored = items.map((item) => ({ ...item, previewUrl: URL.createObjectURL(item.blob) }))
+      const restored = items.map((item) => ({ ...item, title: item.title || titleFromFileName(item.name), previewUrl: URL.createObjectURL(item.blob) }))
       setPhotos(restored)
       if (restored[0]) setActiveId(restored[0].id)
     }).catch(() => setNotice('Local drafts could not be loaded in this browser.'))
@@ -29,7 +30,7 @@ export default function App() {
   useEffect(() => () => photos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl)), [])
 
   const active = photos.find((photo) => photo.id === activeId) ?? null
-  const visiblePhotos = photos.filter((photo) => photo.name.toLowerCase().includes(query.toLowerCase()))
+  const visiblePhotos = photos.filter((photo) => `${photo.title} ${photo.name}`.toLowerCase().includes(query.toLowerCase()))
 
   async function addFiles(fileList: FileList | File[]) {
     const files = Array.from(fileList).filter((file) => file.type.startsWith('image/'))
@@ -40,6 +41,7 @@ export default function App() {
     const added: PhotoWithUrl[] = files.map((file) => ({
       id: crypto.randomUUID(),
       name: file.name,
+      title: titleFromFileName(file.name),
       type: file.type,
       size: file.size,
       blob: file,
@@ -64,7 +66,7 @@ export default function App() {
     }
   }
 
-  async function updateActive(patch: Partial<Pick<DraftPhoto, 'description' | 'language' | 'categories'>>) {
+  async function updateActive(patch: Partial<Pick<DraftPhoto, 'title' | 'description' | 'language' | 'categories'>>) {
     if (!active) return
     const updated = { ...active, ...patch }
     const { previewUrl, ...stored } = updated
@@ -128,7 +130,7 @@ export default function App() {
               </button>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                {visiblePhotos.map((photo) => <button key={photo.id} onClick={() => setActiveId(photo.id)} className={`group relative overflow-hidden rounded-2xl border text-left transition ${activeId === photo.id ? 'border-[#527b5b] ring-2 ring-[#527b5b]/15' : 'border-[#edf0ea] hover:border-[#b8c9b8]'}`}><div className="aspect-[4/3] overflow-hidden bg-[#f1f3ee]"><img src={photo.previewUrl} alt={photo.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /></div><div className="p-3"><div className="truncate text-xs font-semibold">{photo.name}</div><div className="mt-1 text-[10px] text-[#929b90]">{formatBytes(photo.size)} · {photo.description ? 'Details added' : 'Needs details'}</div></div>{activeId === photo.id && <span className="absolute right-2 top-2 rounded-full bg-[#244c3a] p-1.5 text-white"><Check size={12} /></span>}</button>)}
+                {visiblePhotos.map((photo) => <button key={photo.id} onClick={() => setActiveId(photo.id)} className={`group relative overflow-hidden rounded-2xl border text-left transition ${activeId === photo.id ? 'border-[#527b5b] ring-2 ring-[#527b5b]/15' : 'border-[#edf0ea] hover:border-[#b8c9b8]'}`}><div className="aspect-[4/3] overflow-hidden bg-[#f1f3ee]"><img src={photo.previewUrl} alt={photo.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /></div><div className="p-3"><div className="truncate text-xs font-semibold">{photo.title || photo.name}</div><div className="mt-1 text-[10px] text-[#929b90]">{formatBytes(photo.size)} · {photo.description ? 'Details added' : 'Needs details'}</div></div>{activeId === photo.id && <span className="absolute right-2 top-2 rounded-full bg-[#244c3a] p-1.5 text-white"><Check size={12} /></span>}</button>)}
                 <button onClick={() => inputRef.current?.click()} className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#d7dfd4] bg-[#fafbf8] text-[#7a8b78] transition hover:border-[#8ba993] hover:bg-[#f3f7f1]"><ImagePlus size={21} /><span className="text-[11px] font-semibold">Add more</span></button>
               </div>
             )}
@@ -140,6 +142,7 @@ export default function App() {
               <div className="mb-5 flex items-center justify-between"><div><h2 className="text-lg font-semibold tracking-tight">Describe your photo</h2><p className="mt-1 text-xs text-[#899187]">Good details help others discover it.</p></div><FileImage size={19} className="text-[#8aa18a]" /></div>
               {active ? <div className="space-y-4">
                 <div className="flex items-center gap-3 rounded-xl bg-[#f7f9f5] p-2.5"><img src={active.previewUrl} alt="" className="h-12 w-12 rounded-lg object-cover" /><div className="min-w-0 flex-1"><div className="truncate text-xs font-semibold">{active.name}</div><div className="mt-1 text-[10px] text-[#929b90]">{formatBytes(active.size)}</div></div><button onClick={() => void removePhoto(active.id)} aria-label="Remove photo" className="rounded-lg p-2 text-[#9ba49a] hover:bg-white hover:text-[#a34e42]"><X size={15} /></button></div>
+                <label className="block"><span className="mb-2 block text-xs font-semibold">Commons title</span><input value={active.title || ''} onChange={(event) => void updateActive({ title: event.target.value })} placeholder="A clear, concise title for this photograph" maxLength={180} className="w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs outline-none transition placeholder:text-[#aab2a7] focus:border-[#8ba993]" /><span className="mt-1 block text-[10px] text-[#9ba49a]">Use a specific title that describes the subject, not just the filename.</span></label>
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Description</span><textarea value={active.description} onChange={(event) => void updateActive({ description: event.target.value })} placeholder="What is happening in this photograph? Include useful context..." rows={4} className="w-full resize-y rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs leading-5 outline-none transition placeholder:text-[#aab2a7] focus:border-[#8ba993]" /></label>
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Description language</span><span className="relative block"><Languages size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#89978a]" /><select value={active.language} onChange={(event) => void updateActive({ language: event.target.value })} className="w-full appearance-none rounded-xl border border-[#e5eae2] bg-[#fcfdfa] py-3 pl-9 pr-3 text-xs outline-none focus:border-[#8ba993]"><option value="en">English</option><option value="fr">Français</option><option value="sw">Kiswahili</option><option value="yo">Yorùbá</option><option value="ha">Hausa</option><option value="ig">Igbo</option><option value="pcm">Naijá</option><option value="pt">Português</option></select></span></label>
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Categories <span className="font-normal text-[#9ba49a]">(one per line)</span></span><textarea value={active.categories.join('\n')} onChange={(event) => void updateActive({ categories: event.target.value.split('\n').map((value) => value.trim()).filter(Boolean) })} placeholder="People of Nigeria\nCommunity events" rows={3} className="w-full resize-y rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs leading-5 outline-none transition placeholder:text-[#aab2a7] focus:border-[#8ba993]" /></label>
