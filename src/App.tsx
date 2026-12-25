@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, FileImage, FolderOpen, Globe2, HardDrive, ImagePlus, Languages, Leaf, Plus, Search, ShieldCheck, Sparkles, Wifi, X } from 'lucide-react'
 import { deleteDraft, getDrafts, saveDraft, type DraftPhoto } from './storage'
 import WikimediaAccount from './WikimediaAccount'
+import { licenses, uploadToCommons, validateUpload } from './upload'
 
 type PhotoWithUrl = DraftPhoto & { previewUrl: string }
 
@@ -19,6 +20,9 @@ export default function App() {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState('')
+  const [uploadBusy, setUploadBusy] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const [uploadedUrl, setUploadedUrl] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -75,7 +79,7 @@ export default function App() {
     }
   }
 
-  async function updateActive(patch: Partial<Pick<DraftPhoto, 'title' | 'description' | 'language' | 'categories'>>) {
+  async function updateActive(patch: Partial<Pick<DraftPhoto, 'title' | 'description' | 'language' | 'categories' | 'license' | 'contributorConfirmed'>>) {
     if (!active) return
     const updated = { ...active, ...patch }
     const { previewUrl, ...stored } = updated
@@ -94,6 +98,14 @@ export default function App() {
       return next
     })
     setNotice('Draft removed from this device.')
+  }
+
+  async function uploadActive() {
+    if (!active || uploadBusy) return
+    setUploadBusy(true); setUploadError(''); setUploadedUrl('')
+    try { const result = await uploadToCommons(active); setUploadedUrl(result.url); setNotice(`Uploaded ${result.title} to Wikimedia Commons.`) }
+    catch (error) { setUploadError(error instanceof Error ? error.message : 'Upload failed. Please try again.') }
+    finally { setUploadBusy(false) }
   }
 
   return (
@@ -156,6 +168,7 @@ export default function App() {
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Description</span><textarea value={active.description} onChange={(event) => void updateActive({ description: event.target.value })} placeholder="What is happening in this photograph? Include useful context..." rows={4} className="w-full resize-y rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs leading-5 outline-none transition placeholder:text-[#aab2a7] focus:border-[#8ba993]" /></label>
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Description language</span><span className="relative block"><Languages size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#89978a]" /><select value={active.language} onChange={(event) => void updateActive({ language: event.target.value })} className="w-full appearance-none rounded-xl border border-[#e5eae2] bg-[#fcfdfa] py-3 pl-9 pr-3 text-xs outline-none focus:border-[#8ba993]"><option value="en">English</option><option value="fr">Français</option><option value="sw">Kiswahili</option><option value="yo">Yorùbá</option><option value="ha">Hausa</option><option value="ig">Igbo</option><option value="pcm">Naijá</option><option value="pt">Português</option></select></span></label>
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Categories <span className="font-normal text-[#9ba49a]">(one per line)</span></span><textarea value={active.categories.join('\n')} onChange={(event) => void updateActive({ categories: event.target.value.split('\n').map((value) => value.trim()).filter(Boolean) })} placeholder="People of Nigeria\nCommunity events" rows={3} className="w-full resize-y rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs leading-5 outline-none transition placeholder:text-[#aab2a7] focus:border-[#8ba993]" /></label>
+                <section className="rounded-xl border border-[#e5eae2] p-3"><h3 className="text-xs font-semibold">Upload review</h3><p className="mt-2 break-all text-[10px] text-[#667366]">Filename: {active.name}</p><p className="mt-1 text-[10px] text-[#667366]">Title: {active.title || '—'} · Language: {active.language}</p><p className="mt-1 text-[10px] text-[#667366]">Description: {active.description || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Categories: {active.categories.join(', ') || '—'}</p><label className="mt-3 block text-xs font-semibold">License<select value={active.license || ''} onChange={(event) => void updateActive({ license: event.target.value, contributorConfirmed: false })} className="mt-2 w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs"><option value="">Choose a license</option>{licenses.map((license) => <option key={license.id} value={license.id}>{license.label}</option>)}</select></label><label className="mt-3 flex items-start gap-2 text-[11px] leading-4"><input type="checkbox" checked={!!active.contributorConfirmed} onChange={(event) => void updateActive({ contributorConfirmed: event.target.checked })} />I am the rights holder or authorized to contribute this work under the selected license.</label>{validateUpload(active).length > 0 && <p className="mt-2 text-[10px] text-[#85652d]">Complete {validateUpload(active).join(', ')} before uploading.</p>}<button type="button" disabled={uploadBusy || validateUpload(active).length > 0} onClick={() => void uploadActive()} className="mt-3 w-full rounded-full bg-[#244c3a] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{uploadBusy ? 'Uploading…' : 'Upload to Wikimedia Commons'}</button>{uploadError && <p role="alert" className="mt-2 text-[11px] text-[#a34e42]">{uploadError}</p>}{uploadedUrl && <a className="mt-2 block text-xs font-semibold text-[#416b50] underline" href={uploadedUrl} target="_blank" rel="noreferrer">Upload confirmed · Open Commons file page</a>}</section>
                 <div className="rounded-xl p-3 text-[10px] leading-4" style={{ backgroundColor: activeMissing.length === 0 ? '#edf6ed' : '#fff7e8', color: activeMissing.length === 0 ? '#416b50' : '#85652d' }}><div className="flex items-center gap-2 font-semibold">{activeMissing.length === 0 ? <Check size={14} /> : <ShieldCheck size={14} />}{activeMissing.length === 0 ? 'Metadata complete' : 'Needs a little more detail'}</div>{activeMissing.length > 0 && <p className="mt-1">Add {activeMissing.join(', ')} to mark this photo as ready.</p>}<p className="mt-1 opacity-80">Changes are saved to this browser as you edit. Nothing is uploaded to Wikimedia yet.</p></div>
               </div> : <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl bg-[#f8faf6] px-5 text-center"><FolderOpen size={25} className="text-[#9aaa98]" /><p className="mt-3 text-sm font-semibold">Select a photo to begin</p><p className="mt-1 max-w-[220px] text-xs leading-5 text-[#929b90]">Choose an image from your workspace to add its description and categories.</p></div>}
             </section>
@@ -168,3 +181,4 @@ export default function App() {
     </div>
   )
 }
+

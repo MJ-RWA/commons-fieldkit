@@ -11,6 +11,8 @@ export interface DraftPhoto {
   categories: string[]
   language: string
   addedAt: number
+  license?: string
+  contributorConfirmed?: boolean
 }
 
 const dbPromise = openDB('commons-fieldkit', 1, {

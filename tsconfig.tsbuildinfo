@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/wikimediaaccount.tsx","./src/wikimediaoauthcallback.tsx","./src/auth.ts","./src/main.tsx","./src/storage.ts","./src/upload.ts","./src/vite-env.d.ts"],"version":"5.7.3"}
