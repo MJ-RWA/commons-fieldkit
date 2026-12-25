@@ -3,6 +3,7 @@ import { openDB } from 'idb'
 export interface DraftPhoto {
   id: string
   name: string
+  title: string
   type: string
   size: number
   blob: Blob
