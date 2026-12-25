@@ -24,6 +24,10 @@ export default function App() {
   const [uploadError, setUploadError] = useState<UserFriendlyUploadError | null>(null)
   const [view, setView] = useState<'workspace' | 'uploaded'>('workspace')
   const [existingUploadUrl, setExistingUploadUrl] = useState('')
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [batchBusy, setBatchBusy] = useState(false)
+  const [batchStatuses, setBatchStatuses] = useState<Record<string, 'waiting' | 'uploading' | 'uploaded' | 'failed'>>({})
+  const [batchErrors, setBatchErrors] = useState<Record<string, UserFriendlyUploadError>>({})
 
   useEffect(() => {
     let alive = true
@@ -133,6 +137,66 @@ export default function App() {
     }
   }
 
+  async function uploadSelected() {
+    if (batchBusy || uploadBusy) return
+    const selected = workspacePhotos.filter((photo) => selectedIds.includes(photo.id))
+    if (!selected.length) return
+    setBatchBusy(true)
+    setBatchStatuses((current) => ({ ...current, ...Object.fromEntries(selected.map((photo) => [photo.id, 'waiting'])) }))
+    setBatchErrors((current) => {
+      const next = { ...current }
+      selected.forEach((photo) => delete next[photo.id])
+      return next
+    })
+    let successCount = 0
+    let failedCount = 0
+    const failedIds: string[] = []
+    for (const photo of selected) {
+      const missing = validateUpload(photo)
+      if (missing.length) {
+        failedCount += 1
+        failedIds.push(photo.id)
+        setBatchStatuses((current) => ({ ...current, [photo.id]: 'failed' }))
+        setBatchErrors((current) => ({ ...current, [photo.id]: {
+          title: 'This photo needs more details',
+          message: 'FieldKit did not send this photo because its upload information is incomplete.',
+          nextStep: `Complete ${missing.join(', ')} in the photo details, then select it and retry.`,
+        } }))
+        continue
+      }
+      setBatchStatuses((current) => ({ ...current, [photo.id]: 'uploading' }))
+      try {
+        const result = await uploadToCommons(photo)
+        const uploadedPhoto = { ...photo, uploadedAt: Date.now(), uploadedUrl: result.url, uploadedTitle: result.title }
+        setPhotos((current) => current.map((item) => item.id === photo.id ? uploadedPhoto : item))
+        setBatchStatuses((current) => ({ ...current, [photo.id]: 'uploaded' }))
+        successCount += 1
+        const { previewUrl, ...stored } = uploadedPhoto
+        void previewUrl
+        try {
+          await saveDraft(stored)
+        } catch {
+          setNotice(`${result.title} uploaded, but its history could not be saved locally. Check the Commons file page before retrying.`)
+        }
+      } catch (error) {
+        failedCount += 1
+        failedIds.push(photo.id)
+        setBatchStatuses((current) => ({ ...current, [photo.id]: 'failed' }))
+        setBatchErrors((current) => ({ ...current, [photo.id]: getUserFriendlyUploadError(error) }))
+      }
+    }
+    setSelectedIds(failedIds)
+    setBatchBusy(false)
+    if (successCount > 0) {
+      setView('uploaded')
+      setActiveId(null)
+    } else {
+      setView('workspace')
+      if (failedIds[0]) setActiveId(failedIds[0])
+    }
+    setNotice(`Batch finished: ${successCount} uploaded, ${failedCount} need attention.`)
+  }
+
   async function uploadActive() {
     if (!active || active.uploadedAt || uploadBusy) return
     setUploadBusy(true)
@@ -191,6 +255,7 @@ export default function App() {
               <div><h2 className="text-lg font-semibold tracking-tight">{view === 'uploaded' ? 'Uploaded photos' : 'Photo workspace'}</h2><p className="mt-1 text-xs text-[#899187]">{view === 'uploaded' ? 'Published files saved in your FieldKit history.' : 'Your imported media, ready for careful description.'}</p><div className="mt-3 inline-flex rounded-full bg-[#f2f5f0] p-1"><button onClick={() => { setView('workspace'); setActiveId(workspacePhotos[0]?.id ?? null) }} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ${view === 'workspace' ? 'bg-white text-[#244c3a] shadow-sm' : 'text-[#7d897b]'}`}>Workspace ({workspacePhotos.length})</button><button onClick={() => { setView('uploaded'); setActiveId(uploadedPhotos[0]?.id ?? null) }} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ${view === 'uploaded' ? 'bg-white text-[#244c3a] shadow-sm' : 'text-[#7d897b]'}`}>Uploaded ({uploadedPhotos.length})</button></div></div>
               <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9ba49a]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a photo..." className="w-full rounded-full border border-[#e8ebe4] bg-[#fafbf8] py-2.5 pl-9 pr-4 text-xs outline-none transition focus:border-[#8ba993] sm:w-48" /></div>
             </div>
+            {view === 'workspace' && workspacePhotos.length > 0 && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f7f9f5] p-3"><div><p className="text-xs font-semibold">Select photos for batch upload</p><p className="mt-1 text-[10px] text-[#899187]">Uploads run one at a time. Photos with incomplete details are skipped safely.</p></div><div className="flex items-center gap-2"><button type="button" onClick={() => setSelectedIds(selectedIds.length === visiblePhotos.length ? [] : visiblePhotos.map((photo) => photo.id))} disabled={batchBusy || visiblePhotos.length === 0} className="rounded-full border border-[#dce5d9] px-3 py-2 text-[10px] font-semibold text-[#416b50] disabled:opacity-40">{selectedIds.length === visiblePhotos.length && visiblePhotos.length > 0 ? 'Clear selection' : 'Select visible'}</button><button type="button" onClick={() => void uploadSelected()} disabled={batchBusy || selectedIds.length === 0} className="rounded-full bg-[#244c3a] px-4 py-2 text-[10px] font-semibold text-white disabled:opacity-40">{batchBusy ? 'Uploading queue…' : `Upload selected (${selectedIds.length})`}</button></div></div>}
             {visiblePhotos.length === 0 ? (
               <button onClick={() => inputRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void addFiles(event.dataTransfer.files) }} className="group flex min-h-[340px] w-full flex-col items-center justify-center rounded-[20px] border border-dashed border-[#cbd8c9] bg-[#f8faf6] px-6 text-center transition hover:border-[#72977a] hover:bg-[#f2f7f0]">
                 <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-[#527b5b] shadow-sm transition group-hover:-translate-y-1"><ImagePlus size={25} /></span>
@@ -201,7 +266,7 @@ export default function App() {
               </button>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                {visiblePhotos.map((photo) => <button key={photo.id} onClick={() => setActiveId(photo.id)} className={`group relative overflow-hidden rounded-2xl border text-left transition ${activeId === photo.id ? 'border-[#527b5b] ring-2 ring-[#527b5b]/15' : 'border-[#edf0ea] hover:border-[#b8c9b8]'}`}><div className="aspect-[4/3] overflow-hidden bg-[#f1f3ee]"><img src={photo.previewUrl} alt={photo.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /></div><div className="p-3"><div className="truncate text-xs font-semibold">{photo.title || photo.name}</div><div className="mt-1 text-[10px] text-[#929b90]">{formatBytes(photo.size)} · {getMissingMetadata(photo).length === 0 ? 'Ready' : getMissingMetadata(photo).length + ' details missing'}</div></div>{activeId === photo.id && <span className="absolute right-2 top-2 rounded-full bg-[#244c3a] p-1.5 text-white"><Check size={12} /></span>}</button>)}
+                {visiblePhotos.map((photo) => <div key={photo.id} className={`group relative overflow-hidden rounded-2xl border text-left transition ${activeId === photo.id ? 'border-[#527b5b] ring-2 ring-[#527b5b]/15' : 'border-[#edf0ea] hover:border-[#b8c9b8]'}`}><button type="button" onClick={() => setActiveId(photo.id)} className="block w-full text-left"><div className="aspect-[4/3] overflow-hidden bg-[#f1f3ee]"><img src={photo.previewUrl} alt={photo.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /></div><div className="p-3"><div className="truncate text-xs font-semibold">{photo.title || photo.name}</div><div className="mt-1 text-[10px] text-[#929b90]">{formatBytes(photo.size)} · {getMissingMetadata(photo).length === 0 ? 'Ready' : getMissingMetadata(photo).length + ' details missing'}</div>{batchStatuses[photo.id] && <div className={`mt-2 text-[10px] font-semibold ${batchStatuses[photo.id] === 'uploaded' ? 'text-[#39734b]' : batchStatuses[photo.id] === 'failed' ? 'text-[#a34e42]' : 'text-[#8a713e]'}`}>{batchStatuses[photo.id] === 'waiting' ? 'Waiting in queue' : batchStatuses[photo.id] === 'uploading' ? 'Uploading…' : batchStatuses[photo.id] === 'uploaded' ? 'Uploaded' : 'Failed — review details'}</div>}</div></button>{view === 'workspace' && <label className="absolute right-2 top-2 rounded-lg bg-white/95 p-2 shadow-sm" aria-label={`Select ${photo.title || photo.name} for batch upload`}><input type="checkbox" checked={selectedIds.includes(photo.id)} disabled={batchBusy} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, photo.id] : current.filter((id) => id !== photo.id))} /></label>}{activeId === photo.id && <span className="pointer-events-none absolute right-2 bottom-2 rounded-full bg-[#244c3a] p-1.5 text-white"><Check size={12} /></span>}</div>)}
                 <button onClick={() => inputRef.current?.click()} className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#d7dfd4] bg-[#fafbf8] text-[#7a8b78] transition hover:border-[#8ba993] hover:bg-[#f3f7f1]"><ImagePlus size={21} /><span className="text-[11px] font-semibold">Add more</span></button>
               </div>
             )}
@@ -220,7 +285,8 @@ export default function App() {
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Author</span><input value={active.author || ''} onChange={(event) => void updateActive({ author: event.target.value })} placeholder="Photographer or rights holder" className="w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs outline-none focus:border-[#8ba993]" /></label>
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Date created</span><input value={active.date || ''} onChange={(event) => void updateActive({ date: event.target.value })} placeholder="YYYY-MM-DD or explain if unknown" className="w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs outline-none focus:border-[#8ba993]" /></label>
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Source</span><input value={active.source || ''} onChange={(event) => void updateActive({ source: event.target.value })} placeholder="{{own}} or a source URL / reference" className="w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs outline-none focus:border-[#8ba993]" /></label>
-                <section className="rounded-xl border border-[#e5eae2] p-3"><h3 className="text-xs font-semibold">Upload review</h3><p className="mt-2 break-all text-[10px] text-[#667366]">Filename: {active.name}</p><p className="mt-1 text-[10px] text-[#667366]">Title: {active.title || '—'} · Language: {active.language}</p><p className="mt-1 text-[10px] text-[#667366]">Description: {active.description || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Categories: {active.categories.join(', ') || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Author: {active.author || '—'} · Date: {active.date || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Source: {active.source || '—'}</p><label className="mt-3 block text-xs font-semibold">License<select value={active.license || ''} onChange={(event) => void updateActive({ license: event.target.value, contributorConfirmed: false })} className="mt-2 w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs"><option value="">Choose a license</option>{licenses.map((license) => <option key={license.id} value={license.id}>{license.label}</option>)}</select></label><label className="mt-3 flex items-start gap-2 text-[11px] leading-4"><input type="checkbox" checked={!!active.contributorConfirmed} onChange={(event) => void updateActive({ contributorConfirmed: event.target.checked })} />I am the rights holder or authorized to contribute this work under the selected license.</label>{validateUpload(active).length > 0 && <p className="mt-2 text-[10px] text-[#85652d]">Complete {validateUpload(active).join(', ')} before uploading.</p>}<details className="mt-3 rounded-lg bg-[#f8faf6] p-3"><summary className="cursor-pointer text-[11px] font-semibold text-[#527b5b]">Already uploaded this photo?</summary><p className="mt-2 text-[10px] leading-4 text-[#7b8879]">If you uploaded it before this FieldKit update, paste its Commons file page link to move it into Uploaded history without uploading it again.</p><input value={existingUploadUrl} onChange={(event) => setExistingUploadUrl(event.target.value)} placeholder="https://commons.wikimedia.org/wiki/File:..." className="mt-2 w-full rounded-lg border border-[#e5eae2] bg-white p-2.5 text-[10px] outline-none focus:border-[#8ba993]" /><button type="button" onClick={() => void markActiveAsUploaded()} disabled={!existingUploadUrl.trim()} className="mt-2 w-full rounded-full border border-[#dce5d9] px-3 py-2 text-[10px] font-semibold text-[#416b50] disabled:opacity-40">Move to Uploaded history</button></details><button type="button" disabled={uploadBusy || validateUpload(active).length > 0} onClick={() => void uploadActive()} className="mt-3 w-full rounded-full bg-[#244c3a] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{uploadBusy ? 'Uploading…' : 'Upload to Wikimedia Commons'}</button>{uploadError && <div role="alert" className="mt-3 rounded-xl border border-[#ead8d2] bg-[#fff8f5] p-3 text-left"><div className="text-xs font-semibold text-[#8e3f32]">{uploadError.title}</div><p className="mt-1 text-[11px] leading-5 text-[#6f514a]">{uploadError.message}</p><p className="mt-2 text-[11px] leading-5 text-[#6f514a]"><span className="font-semibold">What to do: </span>{uploadError.nextStep}</p>{uploadError.title === "Commons couldn't verify this photo" && <a className="mt-2 inline-block text-[11px] font-semibold text-[#416b50] underline" href="https://commons.wikimedia.org/wiki/Special:UploadWizard" target="_blank" rel="noreferrer">Open Wikimedia Commons Upload Wizard</a>}</div>}</section>
+                {batchErrors[active.id] && <div role="alert" className="rounded-xl border border-[#ead8d2] bg-[#fff8f5] p-3"><p className="text-xs font-semibold text-[#8e3f32]">{batchErrors[active.id].title}</p><p className="mt-1 text-[11px] leading-5 text-[#6f514a]">{batchErrors[active.id].message}</p><p className="mt-2 text-[11px] leading-5 text-[#6f514a]">{batchErrors[active.id].nextStep}</p><button type="button" onClick={() => setSelectedIds((current) => current.includes(active.id) ? current : [...current, active.id])} className="mt-2 text-[11px] font-semibold text-[#416b50] underline">Select this photo to retry</button></div>}
+                <section className="rounded-xl border border-[#e5eae2] p-3"><h3 className="text-xs font-semibold">Upload review</h3><p className="mt-2 break-all text-[10px] text-[#667366]">Filename: {active.name}</p><p className="mt-1 text-[10px] text-[#667366]">Title: {active.title || '—'} · Language: {active.language}</p><p className="mt-1 text-[10px] text-[#667366]">Description: {active.description || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Categories: {active.categories.join(', ') || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Author: {active.author || '—'} · Date: {active.date || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Source: {active.source || '—'}</p><label className="mt-3 block text-xs font-semibold">License<select value={active.license || ''} onChange={(event) => void updateActive({ license: event.target.value, contributorConfirmed: false })} className="mt-2 w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs"><option value="">Choose a license</option>{licenses.map((license) => <option key={license.id} value={license.id}>{license.label}</option>)}</select></label><label className="mt-3 flex items-start gap-2 text-[11px] leading-4"><input type="checkbox" checked={!!active.contributorConfirmed} onChange={(event) => void updateActive({ contributorConfirmed: event.target.checked })} />I am the rights holder or authorized to contribute this work under the selected license.</label>{validateUpload(active).length > 0 && <p className="mt-2 text-[10px] text-[#85652d]">Complete {validateUpload(active).join(', ')} before uploading.</p>}<details className="mt-3 rounded-lg bg-[#f8faf6] p-3"><summary className="cursor-pointer text-[11px] font-semibold text-[#527b5b]">Already uploaded this photo?</summary><p className="mt-2 text-[10px] leading-4 text-[#7b8879]">If you uploaded it before this FieldKit update, paste its Commons file page link to move it into Uploaded history without uploading it again.</p><input value={existingUploadUrl} onChange={(event) => setExistingUploadUrl(event.target.value)} placeholder="https://commons.wikimedia.org/wiki/File:..." className="mt-2 w-full rounded-lg border border-[#e5eae2] bg-white p-2.5 text-[10px] outline-none focus:border-[#8ba993]" /><button type="button" onClick={() => void markActiveAsUploaded()} disabled={!existingUploadUrl.trim()} className="mt-2 w-full rounded-full border border-[#dce5d9] px-3 py-2 text-[10px] font-semibold text-[#416b50] disabled:opacity-40">Move to Uploaded history</button></details><button type="button" disabled={uploadBusy || batchBusy || validateUpload(active).length > 0} onClick={() => void uploadActive()} className="mt-3 w-full rounded-full bg-[#244c3a] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{uploadBusy ? 'Uploading…' : 'Upload to Wikimedia Commons'}</button>{uploadError && <div role="alert" className="mt-3 rounded-xl border border-[#ead8d2] bg-[#fff8f5] p-3 text-left"><div className="text-xs font-semibold text-[#8e3f32]">{uploadError.title}</div><p className="mt-1 text-[11px] leading-5 text-[#6f514a]">{uploadError.message}</p><p className="mt-2 text-[11px] leading-5 text-[#6f514a]"><span className="font-semibold">What to do: </span>{uploadError.nextStep}</p>{uploadError.title === "Commons couldn't verify this photo" && <a className="mt-2 inline-block text-[11px] font-semibold text-[#416b50] underline" href="https://commons.wikimedia.org/wiki/Special:UploadWizard" target="_blank" rel="noreferrer">Open Wikimedia Commons Upload Wizard</a>}</div>}</section>
                 <div className="rounded-xl p-3 text-[10px] leading-4" style={{ backgroundColor: activeMissing.length === 0 ? '#edf6ed' : '#fff7e8', color: activeMissing.length === 0 ? '#416b50' : '#85652d' }}><div className="flex items-center gap-2 font-semibold">{activeMissing.length === 0 ? <Check size={14} /> : <ShieldCheck size={14} />}{activeMissing.length === 0 ? 'Metadata complete' : 'Needs a little more detail'}</div>{activeMissing.length > 0 && <p className="mt-1">Add {activeMissing.join(', ')} to mark this photo as ready.</p>}<p className="mt-1 opacity-80">Changes are saved to this browser as you edit. Nothing is uploaded to Wikimedia yet.</p></div>
               </div>) : <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl bg-[#f8faf6] px-5 text-center"><FolderOpen size={25} className="text-[#9aaa98]" /><p className="mt-3 text-sm font-semibold">Select a photo to begin</p><p className="mt-1 max-w-[220px] text-xs leading-5 text-[#929b90]">Choose an image from your workspace to add its description and categories.</p></div>}
             </section>
