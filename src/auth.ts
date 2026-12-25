@@ -146,6 +146,7 @@ export async function finishWikimediaAuthorization(search: string) {
     client_id: CLIENT_ID,
     redirect_uri: REDIRECT_URI,
     code_verifier: verifier,
+    code_challenge_method: 'S256',
   }));
 
   if (!token.access_token) throw new Error('Wikimedia did not return an access token.');
