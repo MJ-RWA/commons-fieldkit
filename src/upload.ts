@@ -31,6 +31,73 @@ type Api = {
   error?: { code: string; info: string }
 }
 
+export type UserFriendlyUploadError = {
+  title: string
+  message: string
+  nextStep: string
+}
+
+/** Convert technical browser and MediaWiki failures into clear, actionable guidance. */
+export function getUserFriendlyUploadError(error: unknown): UserFriendlyUploadError {
+  const raw = error instanceof Error ? error.message : String(error ?? '')
+  const message = raw.toLowerCase()
+
+  if (message.includes('abusefilter-warning') || message.includes('copyv2')) {
+    return {
+      title: "Commons couldn't verify this photo",
+      message: "Wikimedia's upload protection couldn't confirm that this image is suitable for Commons. This can happen when the image's source or licensing information needs further review.",
+      nextStep: "Check that you took the photo yourself or have permission to publish it under a free license. Review the author, date, source and license details. If they are correct, try the Wikimedia Commons Upload Wizard to review its warning.",
+    }
+  }
+  if (message.includes('permissiondenied') || message.includes('upload right required')) {
+    return {
+      title: "Your Wikimedia account can't upload this file",
+      message: "Commons did not grant this account permission to upload.",
+      nextStep: "Make sure you're connected to the Wikimedia account you want to use and check whether that account can upload files on Commons.",
+    }
+  }
+  if (message.includes('401') || message.includes('403') || message.includes('authorization expired') || message.includes('badtoken') || message.includes('not logged in')) {
+    return {
+      title: "Your Wikimedia connection needs attention",
+      message: "FieldKit couldn't authenticate this upload with Wikimedia Commons.",
+      nextStep: "Disconnect your Wikimedia account, connect it again, then try the upload once more.",
+    }
+  }
+  if (message.includes('failed to fetch') || message.includes('networkerror') || message.includes('network request failed') || message.includes('load failed') || error instanceof TypeError) {
+    return {
+      title: "Couldn't reach Wikimedia Commons",
+      message: "The upload couldn't reach Wikimedia. Your photo and draft are still saved on this device.",
+      nextStep: "Check your internet connection and try again when it is stable. Keep FieldKit open while the upload is running.",
+    }
+  }
+  if (message.includes('commons flagged this upload') || message.includes('already exists') || message.includes('exists:')) {
+    return {
+      title: "Commons needs you to review this upload",
+      message: "Wikimedia found a possible issue with this file, such as a filename that is already in use. The file has not been confirmed as uploaded.",
+      nextStep: "Read the warning carefully and resolve it in the upload details or on Wikimedia Commons before trying again. FieldKit won't bypass upload warnings.",
+    }
+  }
+  if (message.includes('did not confirm the upload')) {
+    return {
+      title: "Commons didn't confirm the upload",
+      message: "FieldKit did not receive confirmation that your file was published. It may not have been uploaded.",
+      nextStep: "Check your Wikimedia Commons contributions before retrying, so you don't accidentally upload the same file twice.",
+    }
+  }
+  if (message.includes('upload security token')) {
+    return {
+      title: "Couldn't prepare a secure upload",
+      message: "Wikimedia Commons did not provide the security token needed to upload your photo.",
+      nextStep: "Reconnect your Wikimedia account and try again. If this keeps happening, try again later.",
+    }
+  }
+  return {
+    title: "Your photo wasn't uploaded",
+    message: "FieldKit couldn't complete the upload. Your local draft has not been deleted.",
+    nextStep: "Check your connection and upload details, then try again. If the problem continues, share the error with the FieldKit team without sharing access tokens.",
+  }
+}
+
 async function api(params: Record<string, string>, token: string, file?: Blob): Promise<Api> {
   const body = new FormData()
   Object.entries(params).forEach(([key, value]) => body.set(key, value))
