@@ -34,10 +34,10 @@ export default function WikimediaAccount() {
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-col items-start gap-1">
       {session ? (
         <>
-          <span className="inline-flex max-w-[150px] items-center gap-1.5 truncate rounded-full border border-[#dce8dc] bg-[#f1f7ef] px-3 py-2 text-[11px] font-semibold text-[#416b50]" title={`Connected as ${session.username}`}>
+          <span className="inline-flex max-w-[96px] sm:max-w-[150px] items-center gap-1.5 truncate rounded-full border border-[#dce8dc] bg-[#f1f7ef] px-3 py-2 text-[11px] font-semibold text-[#416b50]" title={`Connected as ${session.username}`}>
             <Check size={13} /> <span className="truncate">{session.username}</span>
           </span>
           <button type="button" onClick={disconnect} className="inline-flex items-center gap-1 rounded-full border border-[#e8ebe4] px-3 py-2 text-[11px] font-semibold text-[#687367] transition hover:bg-[#f7f8f5]" title="Disconnect Wikimedia account">
@@ -46,11 +46,10 @@ export default function WikimediaAccount() {
         </>
       ) : (
         <button type="button" onClick={connect} disabled={busy} className="inline-flex items-center gap-2 rounded-full border border-[#d8e3d7] bg-white px-3 py-2.5 text-[11px] font-semibold text-[#315b40] transition hover:border-[#9eb69f] hover:bg-[#f5f9f3] disabled:cursor-wait disabled:opacity-60">
-          <ExternalLink size={13} /> {busy ? 'Connecting…' : 'Connect Wikimedia'}
+          <ExternalLink size={13} /> {busy ? 'Connecting…' : <><span className="hidden sm:inline">Connect Wikimedia</span><span className="sm:hidden">Connect</span></>}
         </button>
       )}
-      {error && <span role="alert" className="sr-only">{error}</span>}
-      {error && <button type="button" onClick={() => window.alert(error)} className="text-[10px] text-[#a34e42]" aria-label="Show connection error">Connection issue</button>}
+      {error && <span role="alert" className="max-w-[220px] text-[10px] leading-4 text-[#a34e42]">{error}</span>}
     </div>
   );
 }
