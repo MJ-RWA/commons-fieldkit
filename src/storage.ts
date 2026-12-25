@@ -12,6 +12,9 @@ export interface DraftPhoto {
   language: string
   addedAt: number
   license?: string
+  author?: string
+  source?: string
+  date?: string
   contributorConfirmed?: boolean
 }
 
