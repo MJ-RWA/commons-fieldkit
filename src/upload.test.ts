@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getValidWikimediaAccessToken } from './auth'
 import type { DraftPhoto } from './storage'
-import { uploadToCommons, validateUpload } from './upload'
+import { getUserFriendlyUploadError, uploadToCommons, validateUpload } from './upload'
 
 vi.mock('./auth', () => ({ getValidWikimediaAccessToken: vi.fn() }))
 const mockedGetToken = vi.mocked(getValidWikimediaAccessToken)
@@ -82,6 +82,23 @@ describe('Commons upload', () => {
     vi.stubGlobal('fetch', fetchMock)
     await expect(uploadToCommons(makePhoto())).rejects.toThrow('Failed to fetch')
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('turns Commons abuse-filter warnings into clear guidance for contributors', () => {
+    const details = getUserFriendlyUploadError(new Error('Commons API error (abusefilter-warning): ⧼abusefilter-warning-copyv2⧽'))
+    expect(details.title).toBe("Commons couldn't verify this photo")
+    expect(details.message).toContain("source or licensing information")
+    expect(details.nextStep).toContain('Upload Wizard')
+  })
+
+  it('explains network and permission errors without exposing API codes', () => {
+    const network = getUserFriendlyUploadError(new TypeError('Failed to fetch'))
+    expect(network.title).toBe("Couldn't reach Wikimedia Commons")
+    expect(network.message).toContain('still saved on this device')
+
+    const permission = getUserFriendlyUploadError(new Error('Commons API error (permissiondenied): Upload right required.'))
+    expect(permission.title).toBe("Your Wikimedia account can't upload this file")
+    expect(permission.message).not.toContain('permissiondenied')
   })
 
   it('leaves the local draft object and original Blob intact after success', async () => {
