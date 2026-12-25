@@ -5,7 +5,7 @@ import { deleteDraft, getDrafts, saveDraft, type DraftPhoto } from './storage'
 type PhotoWithUrl = DraftPhoto & { previewUrl: string }
 
 const formatBytes = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-const titleFromFileName = (fileName: string) => fileName.replace(/\\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || fileName
+const titleFromFileName = (fileName: string) => fileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || fileName
 
 export default function App() {
   const inputRef = useRef<HTMLInputElement>(null)
