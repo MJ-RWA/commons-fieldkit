@@ -22,7 +22,7 @@ export default function App() {
   const [notice, setNotice] = useState('')
   const [uploadBusy, setUploadBusy] = useState(false)
   const [uploadError, setUploadError] = useState<UserFriendlyUploadError | null>(null)
-  const [uploadedUrl, setUploadedUrl] = useState('')
+  const [view, setView] = useState<'workspace' | 'uploaded'>('workspace')
 
   useEffect(() => {
     let alive = true
@@ -40,9 +40,12 @@ export default function App() {
   useEffect(() => () => photos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl)), [])
 
   const active = photos.find((photo) => photo.id === activeId) ?? null
-  const visiblePhotos = photos.filter((photo) => `${photo.title} ${photo.name}`.toLowerCase().includes(query.toLowerCase()))
-  const readyCount = photos.filter((photo) => getMissingMetadata(photo).length === 0).length
-  const needsDetailsCount = photos.length - readyCount
+  const workspacePhotos = photos.filter((photo) => !photo.uploadedAt)
+  const uploadedPhotos = photos.filter((photo) => !!photo.uploadedAt)
+  const currentPhotos = view === 'uploaded' ? uploadedPhotos : workspacePhotos
+  const visiblePhotos = currentPhotos.filter((photo) => `${photo.title} ${photo.name}`.toLowerCase().includes(query.toLowerCase()))
+  const readyCount = workspacePhotos.filter((photo) => getMissingMetadata(photo).length === 0).length
+  const needsDetailsCount = workspacePhotos.length - readyCount
   const activeMissing = active ? getMissingMetadata(active) : []
 
   async function addFiles(fileList: FileList | File[]) {
@@ -101,11 +104,27 @@ export default function App() {
   }
 
   async function uploadActive() {
-    if (!active || uploadBusy) return
-    setUploadBusy(true); setUploadError(null); setUploadedUrl('')
-    try { const result = await uploadToCommons(active); setUploadedUrl(result.url); setNotice(`Uploaded ${result.title} to Wikimedia Commons.`) }
-    catch (error) { setUploadError(getUserFriendlyUploadError(error)) }
-    finally { setUploadBusy(false) }
+    if (!active || active.uploadedAt || uploadBusy) return
+    setUploadBusy(true)
+    setUploadError(null)
+    try {
+      const result = await uploadToCommons(active)
+      const uploadedPhoto = { ...active, uploadedAt: Date.now(), uploadedUrl: result.url, uploadedTitle: result.title }
+      setPhotos((current) => current.map((photo) => photo.id === active.id ? uploadedPhoto : photo))
+      setView('uploaded')
+      setNotice(`Uploaded ${result.title} to Wikimedia Commons.`)
+      const { previewUrl, ...stored } = uploadedPhoto
+      void previewUrl
+      try {
+        await saveDraft(stored)
+      } catch {
+        setNotice('Upload succeeded, but FieldKit could not save its uploaded status locally. Check your Commons file page before retrying.')
+      }
+    } catch (error) {
+      setUploadError(getUserFriendlyUploadError(error))
+    } finally {
+      setUploadBusy(false)
+    }
   }
 
   return (
@@ -131,23 +150,23 @@ export default function App() {
             <p className="mt-3 max-w-xl text-sm leading-6 text-[#737d72] sm:text-[15px]">Prepare photographs and their details in one calm workspace. Keep working when your connection cannot keep up.</p>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:min-w-[310px]">
-            <div className="rounded-2xl border border-[#e8ebe4] bg-white p-4"><div className="text-[11px] font-semibold uppercase tracking-wider text-[#8b9589]">In your workspace</div><div className="mt-2 text-2xl font-semibold tracking-tight">{photos.length.toString().padStart(2, '0')} <span className="text-sm font-medium text-[#8b9589]">photos</span></div></div>
-            <div className="rounded-2xl border border-[#e8ebe4] bg-white p-4"><div className="text-[11px] font-semibold uppercase tracking-wider text-[#8b9589]">Metadata ready</div><div className="mt-2 text-2xl font-semibold tracking-tight">{readyCount.toString().padStart(2, '0')} <span className="text-sm font-medium text-[#8b9589]">of {photos.length}</span></div><div className="mt-1 text-[10px] text-[#899187]">{needsDetailsCount} {needsDetailsCount === 1 ? 'photo needs' : 'photos need'} details</div></div>
+            <div className="rounded-2xl border border-[#e8ebe4] bg-white p-4"><div className="text-[11px] font-semibold uppercase tracking-wider text-[#8b9589]">In your workspace</div><div className="mt-2 text-2xl font-semibold tracking-tight">{workspacePhotos.length.toString().padStart(2, '0')} <span className="text-sm font-medium text-[#8b9589]">photos</span></div><div className="mt-1 text-[10px] text-[#899187]">{uploadedPhotos.length} uploaded</div></div>
+            <div className="rounded-2xl border border-[#e8ebe4] bg-white p-4"><div className="text-[11px] font-semibold uppercase tracking-wider text-[#8b9589]">Metadata ready</div><div className="mt-2 text-2xl font-semibold tracking-tight">{readyCount.toString().padStart(2, '0')} <span className="text-sm font-medium text-[#8b9589]">of {workspacePhotos.length}</span></div><div className="mt-1 text-[10px] text-[#899187]">{needsDetailsCount} {needsDetailsCount === 1 ? 'photo needs' : 'photos need'} details</div></div>
           </div>
         </section>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(330px,0.85fr)]">
           <section className="min-w-0 rounded-[26px] border border-[#e7ebe3] bg-white p-4 shadow-[0_8px_35px_rgba(31,52,34,0.035)] sm:p-6">
             <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <div><h2 className="text-lg font-semibold tracking-tight">Photo workspace</h2><p className="mt-1 text-xs text-[#899187]">Your imported media, ready for careful description.</p></div>
+              <div><h2 className="text-lg font-semibold tracking-tight">{view === 'uploaded' ? 'Uploaded photos' : 'Photo workspace'}</h2><p className="mt-1 text-xs text-[#899187]">{view === 'uploaded' ? 'Published files saved in your FieldKit history.' : 'Your imported media, ready for careful description.'}</p><div className="mt-3 inline-flex rounded-full bg-[#f2f5f0] p-1"><button onClick={() => { setView('workspace'); setActiveId(workspacePhotos[0]?.id ?? null) }} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ${view === 'workspace' ? 'bg-white text-[#244c3a] shadow-sm' : 'text-[#7d897b]'}`}>Workspace ({workspacePhotos.length})</button><button onClick={() => { setView('uploaded'); setActiveId(uploadedPhotos[0]?.id ?? null) }} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ${view === 'uploaded' ? 'bg-white text-[#244c3a] shadow-sm' : 'text-[#7d897b]'}`}>Uploaded ({uploadedPhotos.length})</button></div></div>
               <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9ba49a]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a photo..." className="w-full rounded-full border border-[#e8ebe4] bg-[#fafbf8] py-2.5 pl-9 pr-4 text-xs outline-none transition focus:border-[#8ba993] sm:w-48" /></div>
             </div>
-            {photos.length === 0 ? (
+            {visiblePhotos.length === 0 ? (
               <button onClick={() => inputRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void addFiles(event.dataTransfer.files) }} className="group flex min-h-[340px] w-full flex-col items-center justify-center rounded-[20px] border border-dashed border-[#cbd8c9] bg-[#f8faf6] px-6 text-center transition hover:border-[#72977a] hover:bg-[#f2f7f0]">
                 <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-[#527b5b] shadow-sm transition group-hover:-translate-y-1"><ImagePlus size={25} /></span>
-                <span className="mt-5 text-base font-semibold">Bring your photos into the fieldkit</span>
-                <span className="mt-2 max-w-sm text-xs leading-5 text-[#879184]">Select multiple images from your device. Your originals stay on your device while you prepare their details.</span>
-                <span className="mt-5 rounded-full bg-[#244c3a] px-5 py-2.5 text-xs font-semibold text-white">Choose photos</span>
+                <span className="mt-5 text-base font-semibold">{view === 'uploaded' ? 'No uploads yet' : 'Bring your photos into the fieldkit'}</span>
+                <span className="mt-2 max-w-sm text-xs leading-5 text-[#879184]">{view === 'uploaded' ? 'Photos you successfully publish to Wikimedia Commons will appear here.' : 'Select multiple images from your device. Your originals stay on your device while you prepare their details.'}</span>
+                {view === 'workspace' && <span className="mt-5 rounded-full bg-[#244c3a] px-5 py-2.5 text-xs font-semibold text-white">Choose photos</span>}
                 <span className="mt-3 text-[10px] text-[#a0a99d]">JPG, PNG, WEBP and other browser-supported image formats</span>
               </button>
             ) : (
@@ -156,13 +175,13 @@ export default function App() {
                 <button onClick={() => inputRef.current?.click()} className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#d7dfd4] bg-[#fafbf8] text-[#7a8b78] transition hover:border-[#8ba993] hover:bg-[#f3f7f1]"><ImagePlus size={21} /><span className="text-[11px] font-semibold">Add more</span></button>
               </div>
             )}
-            {photos.length > 0 && <div className="mt-5 flex items-center justify-between border-t border-[#eef0eb] pt-4 text-[11px] text-[#8c968a]"><span>{visiblePhotos.length} of {photos.length} photos</span><span className="inline-flex items-center gap-1.5"><HardDrive size={13} /> Stored on this device</span></div>}
+            {currentPhotos.length > 0 && <div className="mt-5 flex items-center justify-between border-t border-[#eef0eb] pt-4 text-[11px] text-[#8c968a]"><span>{visiblePhotos.length} of {currentPhotos.length} photos</span><span className="inline-flex items-center gap-1.5"><HardDrive size={13} /> Stored on this device</span></div>}
           </section>
 
           <aside className="space-y-5">
             <section className="rounded-[26px] border border-[#e7ebe3] bg-white p-5 shadow-[0_8px_35px_rgba(31,52,34,0.035)] sm:p-6">
               <div className="mb-5 flex items-center justify-between"><div><h2 className="text-lg font-semibold tracking-tight">Describe your photo</h2><p className="mt-1 text-xs text-[#899187]">Good details help others discover it.</p></div><FileImage size={19} className="text-[#8aa18a]" /></div>
-              {active ? <div className="space-y-4">
+              {active ? (active.uploadedAt ? <div className="space-y-4"><div className="rounded-xl border border-[#dce9dc] bg-[#f1f7ef] p-4"><div className="flex items-center gap-2 text-sm font-semibold text-[#315f40]"><Check size={17} /> Successfully uploaded</div><p className="mt-2 text-xs leading-5 text-[#607565]">This photo has been published to Wikimedia Commons. It has been moved out of your pending workspace and kept in your upload history on this device.</p><a href={active.uploadedUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center rounded-full bg-[#244c3a] px-4 py-2 text-xs font-semibold text-white">Open Commons file page</a></div><div className="overflow-hidden rounded-xl border border-[#e8ebe4]"><img src={active.previewUrl} alt={active.uploadedTitle || active.title} className="aspect-[4/3] w-full object-cover" /><div className="p-3"><p className="text-xs font-semibold">{active.uploadedTitle || active.title}</p><p className="mt-1 text-[10px] text-[#899187]">Uploaded {new Date(active.uploadedAt).toLocaleString()}</p><p className="mt-2 break-all text-[10px] text-[#667366]">{active.uploadedUrl}</p></div></div><button onClick={() => { setView('workspace'); setActiveId(workspacePhotos[0]?.id ?? null) }} className="w-full rounded-full border border-[#dce5d9] px-4 py-2.5 text-xs font-semibold text-[#416b50]">Back to workspace</button></div> : <div className="space-y-4">
                 <div className="flex items-center gap-3 rounded-xl bg-[#f7f9f5] p-2.5"><img src={active.previewUrl} alt="" className="h-12 w-12 rounded-lg object-cover" /><div className="min-w-0 flex-1"><div className="truncate text-xs font-semibold">{active.name}</div><div className="mt-1 text-[10px] text-[#929b90]">{formatBytes(active.size)}</div></div><button onClick={() => void removePhoto(active.id)} aria-label="Remove photo" className="rounded-lg p-2 text-[#9ba49a] hover:bg-white hover:text-[#a34e42]"><X size={15} /></button></div>
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Commons title</span><input value={active.title || ''} onChange={(event) => void updateActive({ title: event.target.value })} placeholder="A clear, concise title for this photograph" maxLength={180} className="w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs outline-none transition placeholder:text-[#aab2a7] focus:border-[#8ba993]" /><span className="mt-1 block text-[10px] text-[#9ba49a]">Use a specific title that describes the subject, not just the filename.</span></label>
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Description</span><textarea value={active.description} onChange={(event) => void updateActive({ description: event.target.value })} placeholder="What is happening in this photograph? Include useful context..." rows={4} className="w-full resize-y rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs leading-5 outline-none transition placeholder:text-[#aab2a7] focus:border-[#8ba993]" /></label>
@@ -173,7 +192,7 @@ export default function App() {
                 <label className="block"><span className="mb-2 block text-xs font-semibold">Source</span><input value={active.source || ''} onChange={(event) => void updateActive({ source: event.target.value })} placeholder="{{own}} or a source URL / reference" className="w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs outline-none focus:border-[#8ba993]" /></label>
                 <section className="rounded-xl border border-[#e5eae2] p-3"><h3 className="text-xs font-semibold">Upload review</h3><p className="mt-2 break-all text-[10px] text-[#667366]">Filename: {active.name}</p><p className="mt-1 text-[10px] text-[#667366]">Title: {active.title || '—'} · Language: {active.language}</p><p className="mt-1 text-[10px] text-[#667366]">Description: {active.description || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Categories: {active.categories.join(', ') || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Author: {active.author || '—'} · Date: {active.date || '—'}</p><p className="mt-1 text-[10px] text-[#667366]">Source: {active.source || '—'}</p><label className="mt-3 block text-xs font-semibold">License<select value={active.license || ''} onChange={(event) => void updateActive({ license: event.target.value, contributorConfirmed: false })} className="mt-2 w-full rounded-xl border border-[#e5eae2] bg-[#fcfdfa] p-3 text-xs"><option value="">Choose a license</option>{licenses.map((license) => <option key={license.id} value={license.id}>{license.label}</option>)}</select></label><label className="mt-3 flex items-start gap-2 text-[11px] leading-4"><input type="checkbox" checked={!!active.contributorConfirmed} onChange={(event) => void updateActive({ contributorConfirmed: event.target.checked })} />I am the rights holder or authorized to contribute this work under the selected license.</label>{validateUpload(active).length > 0 && <p className="mt-2 text-[10px] text-[#85652d]">Complete {validateUpload(active).join(', ')} before uploading.</p>}<button type="button" disabled={uploadBusy || validateUpload(active).length > 0} onClick={() => void uploadActive()} className="mt-3 w-full rounded-full bg-[#244c3a] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{uploadBusy ? 'Uploading…' : 'Upload to Wikimedia Commons'}</button>{uploadError && <div role="alert" className="mt-3 rounded-xl border border-[#ead8d2] bg-[#fff8f5] p-3 text-left"><div className="text-xs font-semibold text-[#8e3f32]">{uploadError.title}</div><p className="mt-1 text-[11px] leading-5 text-[#6f514a]">{uploadError.message}</p><p className="mt-2 text-[11px] leading-5 text-[#6f514a]"><span className="font-semibold">What to do: </span>{uploadError.nextStep}</p>{uploadError.title === "Commons couldn't verify this photo" && <a className="mt-2 inline-block text-[11px] font-semibold text-[#416b50] underline" href="https://commons.wikimedia.org/wiki/Special:UploadWizard" target="_blank" rel="noreferrer">Open Wikimedia Commons Upload Wizard</a>}</div>}{uploadedUrl && <a className="mt-2 block text-xs font-semibold text-[#416b50] underline" href={uploadedUrl} target="_blank" rel="noreferrer">Upload confirmed · Open Commons file page</a>}</section>
                 <div className="rounded-xl p-3 text-[10px] leading-4" style={{ backgroundColor: activeMissing.length === 0 ? '#edf6ed' : '#fff7e8', color: activeMissing.length === 0 ? '#416b50' : '#85652d' }}><div className="flex items-center gap-2 font-semibold">{activeMissing.length === 0 ? <Check size={14} /> : <ShieldCheck size={14} />}{activeMissing.length === 0 ? 'Metadata complete' : 'Needs a little more detail'}</div>{activeMissing.length > 0 && <p className="mt-1">Add {activeMissing.join(', ')} to mark this photo as ready.</p>}<p className="mt-1 opacity-80">Changes are saved to this browser as you edit. Nothing is uploaded to Wikimedia yet.</p></div>
-              </div> : <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl bg-[#f8faf6] px-5 text-center"><FolderOpen size={25} className="text-[#9aaa98]" /><p className="mt-3 text-sm font-semibold">Select a photo to begin</p><p className="mt-1 max-w-[220px] text-xs leading-5 text-[#929b90]">Choose an image from your workspace to add its description and categories.</p></div>}
+              </div>) : <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl bg-[#f8faf6] px-5 text-center"><FolderOpen size={25} className="text-[#9aaa98]" /><p className="mt-3 text-sm font-semibold">Select a photo to begin</p><p className="mt-1 max-w-[220px] text-xs leading-5 text-[#929b90]">Choose an image from your workspace to add its description and categories.</p></div>}
             </section>
             <section className="rounded-[22px] bg-[#244c3a] p-5 text-white"><div className="flex items-center gap-2 text-sm font-semibold"><Globe2 size={17} /> Built for the field</div><p className="mt-2 text-xs leading-5 text-white/70">Prepare contributions wherever the work happens. Connect and upload when you are ready.</p><div className="mt-4 flex items-center justify-between border-t border-white/15 pt-3 text-[10px] text-white/65"><span className="inline-flex items-center gap-1.5"><Wifi size={12} /> Offline-first foundation</span><span>v0.1.0</span></div></section>
           </aside>
