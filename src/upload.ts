@@ -38,7 +38,11 @@ async function api(params: Record<string, string>, token: string, file?: Blob): 
   body.set('formatversion', '2')
   if (file) body.set('file', file, params.filename)
 
-  const response = await fetch('https://commons.wikimedia.org/w/api.php', {
+  const endpoint = new URL('https://commons.wikimedia.org/w/api.php')
+  // OAuth-authenticated Action API CORS requests require `crossorigin` in the URL,
+  // including on the preflight request. It must not be sent only in the POST body.
+  endpoint.searchParams.set('crossorigin', '')
+  const response = await fetch(endpoint.toString(), {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     body,
