@@ -28,7 +28,7 @@ describe('Commons upload', () => {
   })
 
   it('blocks incomplete metadata, license selection, and missing confirmation', async () => {
-    const photo = makePhoto({ title: ' ', description: '', categories: [], license: '', contributorConfirmed: false })
+    const photo = makePhoto({ title: ' ', description: '', categories: [], license: '', author: '', date: '', source: '', contributorConfirmed: false })
     expect(validateUpload(photo)).toEqual(['Commons title', 'description', 'at least one category', 'license selection', 'author', 'date created', 'source', 'contributor confirmation'])
     await expect(uploadToCommons(photo)).rejects.toThrow('Complete Commons title')
   })
