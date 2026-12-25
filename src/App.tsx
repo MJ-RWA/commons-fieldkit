@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, CloudOff, FileImage, FolderOpen, Globe2, HardDrive, ImagePlus, Languages, Leaf, Plus, Search, ShieldCheck, Sparkles, Wifi, X } from 'lucide-react'
+import { Check, FileImage, FolderOpen, Globe2, HardDrive, ImagePlus, Languages, Leaf, Plus, Search, ShieldCheck, Sparkles, Wifi, X } from 'lucide-react'
 import { deleteDraft, getDrafts, saveDraft, type DraftPhoto } from './storage'
 
 type PhotoWithUrl = DraftPhoto & { previewUrl: string }
