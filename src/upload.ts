@@ -77,7 +77,7 @@ export async function uploadToCommons(photo: DraftPhoto) {
     .map((category) => category.trim())
     .filter(Boolean)
     .map((category) => `[[Category:${category}]]`)
-    .join('\\n')
+    .join('\n')
 
   const description = `{{Information
 |description={{${photo.language}|1=${photo.description.trim()}}}
