@@ -102,7 +102,7 @@ export default function App() {
 
   async function uploadActive() {
     if (!active || uploadBusy) return
-    setUploadBusy(true); setUploadError(''); setUploadedUrl('')
+    setUploadBusy(true); setUploadError(null); setUploadedUrl('')
     try { const result = await uploadToCommons(active); setUploadedUrl(result.url); setNotice(`Uploaded ${result.title} to Wikimedia Commons.`) }
     catch (error) { setUploadError(getUserFriendlyUploadError(error)) }
     finally { setUploadBusy(false) }
