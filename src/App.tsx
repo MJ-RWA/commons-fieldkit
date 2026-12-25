@@ -30,7 +30,8 @@ export default function App() {
       if (!alive) return
       const restored = items.map((item) => ({ ...item, title: item.title || titleFromFileName(item.name), previewUrl: URL.createObjectURL(item.blob) }))
       setPhotos(restored)
-      if (restored[0]) setActiveId(restored[0].id)
+      const firstPending = restored.find((photo) => !photo.uploadedAt)
+      if (firstPending) setActiveId(firstPending.id)
     }).catch(() => setNotice('Local drafts could not be loaded in this browser.'))
     return () => {
       alive = false
@@ -74,6 +75,7 @@ export default function App() {
         return saveDraft(stored)
       }))
       setPhotos((current) => [...added, ...current])
+      setView('workspace')
       setActiveId(added[0].id)
       setNotice(`${added.length} photo${added.length === 1 ? '' : 's'} saved on this device.`)
     } catch {
