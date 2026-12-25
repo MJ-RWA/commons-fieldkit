@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Archive, ArrowUpRight, Check, CloudOff, FileImage, FolderOpen, Globe2, HardDrive, ImagePlus, Languages, Leaf, MoreHorizontal, Plus, Search, ShieldCheck, Sparkles, UploadCloud, Wifi, X } from 'lucide-react'
+import { Check, CloudOff, FileImage, FolderOpen, Globe2, HardDrive, ImagePlus, Languages, Leaf, Plus, Search, ShieldCheck, Sparkles, Wifi, X } from 'lucide-react'
 import { deleteDraft, getDrafts, saveDraft, type DraftPhoto } from './storage'
 
 type PhotoWithUrl = DraftPhoto & { previewUrl: string }
@@ -50,7 +50,11 @@ export default function App() {
       previewUrl: URL.createObjectURL(file),
     }))
     try {
-      await Promise.all(added.map(({ previewUrl: _previewUrl, ...photo }) => saveDraft(photo)))
+      await Promise.all(added.map((photo) => {
+        const { previewUrl, ...stored } = photo
+        void previewUrl
+        return saveDraft(stored)
+      }))
       setPhotos((current) => [...added, ...current])
       setActiveId(added[0].id)
       setNotice(`${added.length} photo${added.length === 1 ? '' : 's'} saved on this device.`)
@@ -63,7 +67,8 @@ export default function App() {
   async function updateActive(patch: Partial<Pick<DraftPhoto, 'description' | 'language' | 'categories'>>) {
     if (!active) return
     const updated = { ...active, ...patch }
-    const { previewUrl: _previewUrl, ...stored } = updated
+    const { previewUrl, ...stored } = updated
+    void previewUrl
     await saveDraft(stored)
     setPhotos((current) => current.map((photo) => photo.id === active.id ? updated : photo))
   }
