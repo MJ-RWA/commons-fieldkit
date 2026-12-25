@@ -1,0 +1,86 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getValidWikimediaAccessToken } from './auth'
+import type { DraftPhoto } from './storage'
+import { uploadToCommons, validateUpload } from './upload'
+
+vi.mock('./auth', () => ({ getValidWikimediaAccessToken: vi.fn() }))
+const mockedGetToken = vi.mocked(getValidWikimediaAccessToken)
+
+function makePhoto(overrides: Partial<DraftPhoto> = {}): DraftPhoto {
+  return {
+    id: 'draft-1', name: 'community-event.jpg', title: 'Community event.jpg',
+    type: 'image/jpeg', size: 3, blob: new Blob(['img']),
+    description: 'A community event in Uyo.', categories: ['Community events in Akwa Ibom'],
+    language: 'en', addedAt: 1, license: 'cc-by-4.0', contributorConfirmed: true,
+    ...overrides,
+  }
+}
+function jsonResponse(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+describe('Commons upload', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    mockedGetToken.mockResolvedValue('test-access-token')
+  })
+
+  it('blocks incomplete metadata, license selection, and missing confirmation', async () => {
+    const photo = makePhoto({ title: ' ', description: '', categories: [], license: '', contributorConfirmed: false })
+    expect(validateUpload(photo)).toEqual(['Commons title', 'description', 'at least one category', 'license selection', 'contributor confirmation'])
+    await expect(uploadToCommons(photo)).rejects.toThrow('Complete Commons title')
+  })
+
+  it('uploads the original Blob and only reports success after Commons confirms', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ query: { tokens: { csrftoken: 'csrf-token' } } }))
+      .mockResolvedValueOnce(jsonResponse({ upload: { result: 'Success', imageinfo: { descriptionurl: 'https://commons.wikimedia.org/wiki/File:Community_event.jpg' } } }))
+    vi.stubGlobal('fetch', fetchMock)
+    const photo = makePhoto()
+    const result = await uploadToCommons(photo)
+    expect(result.url).toBe('https://commons.wikimedia.org/wiki/File:Community_event.jpg')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const body = fetchMock.mock.calls[1][1]?.body as FormData
+    expect(body.get('stash')).toBeNull()
+    expect(body.get('ignorewarnings')).toBe('0')
+    expect(body.get('file')).toBe(photo.blob)
+  })
+
+  it('surfaces nested Commons warnings and never retries them', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ query: { tokens: { csrftoken: 'csrf-token' } } }))
+      .mockResolvedValueOnce(jsonResponse({ upload: { result: 'Warning', warnings: { exists: 'A file with this name already exists.' }, filekey: 'temporary-key' } }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(uploadToCommons(makePhoto())).rejects.toThrow('exists: A file with this name already exists.')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('reports API permission errors', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse({ error: { code: 'permissiondenied', info: 'Upload right required.' } })))
+    await expect(uploadToCommons(makePhoto())).rejects.toThrow('Commons API error (permissiondenied)')
+  })
+
+  it('reports HTTP authorization failures', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse({}, 403)))
+    await expect(uploadToCommons(makePhoto())).rejects.toThrow('Wikimedia authorization expired or lacks upload permission.')
+  })
+
+  it('reports network failures without retrying', async () => {
+    const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(uploadToCommons(makePhoto())).rejects.toThrow('Failed to fetch')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the local draft object and original Blob intact after success', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ query: { tokens: { csrftoken: 'csrf-token' } } }))
+      .mockResolvedValueOnce(jsonResponse({ upload: { result: 'Success' } })))
+    const photo = makePhoto()
+    const originalBlob = photo.blob
+    await uploadToCommons(photo)
+    expect(photo.blob).toBe(originalBlob)
+    expect(photo.title).toBe('Community event.jpg')
+    expect(photo.description).toBe('A community event in Uyo.')
+  })
+})
