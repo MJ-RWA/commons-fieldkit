@@ -92,7 +92,7 @@ Supported license choices currently include CC BY-SA 4.0, CC BY 4.0, and CC0. Th
 
 Photo files and draft metadata are stored locally in the browser's IndexedDB. Drafts are not synced to a FieldKit server. Clearing browser site data or using a different browser/device can make those local drafts unavailable, so keep your original files backed up.
 
-Preparing and editing drafts can be done without a network connection. Wikimedia account connection and uploads require connectivity. Uploads run in the foreground, one at a time; keep FieldKit open while a batch is running. This version does not provide background upload guarantees or cross-device draft sync.
+Once the app is loaded, preparing and editing drafts can continue without a network connection. Wikimedia account connection and uploads require connectivity. This version does not yet include a service worker or cached app shell, so reopening or refreshing the app while offline is not guaranteed to work. Uploads run in the foreground, one at a time; keep FieldKit open while a batch is running. This version does not provide background upload guarantees or cross-device draft sync.
 
 OAuth session data is stored separately in tab-scoped `sessionStorage`. GPS metadata is not currently extracted or transmitted by FieldKit. Avoid adding sensitive location information to public descriptions unless it is appropriate and intentionally reviewed.
 
