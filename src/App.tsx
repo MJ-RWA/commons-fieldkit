@@ -16,7 +16,8 @@ const getMissingMetadata = (photo: Pick<DraftPhoto, 'title' | 'description' | 'c
 
 export default function App() {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [isOnline, setIsOnline] = useState(() => navigator.onLine)\n  const [photos, setPhotos] = useState<PhotoWithUrl[]>([])
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine)
+  const [photos, setPhotos] = useState<PhotoWithUrl[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState('')
@@ -28,6 +29,16 @@ export default function App() {
   const [batchBusy, setBatchBusy] = useState(false)
   const [batchStatuses, setBatchStatuses] = useState<Record<string, 'waiting' | 'uploading' | 'uploaded' | 'failed'>>({})
   const [batchErrors, setBatchErrors] = useState<Record<string, UserFriendlyUploadError>>({})
+
+  useEffect(() => {
+    const updateConnection = () => setIsOnline(navigator.onLine)
+    window.addEventListener('online', updateConnection)
+    window.addEventListener('offline', updateConnection)
+    return () => {
+      window.removeEventListener('online', updateConnection)
+      window.removeEventListener('offline', updateConnection)
+    }
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -240,7 +251,8 @@ export default function App() {
         </div>
       </header>
 
-      {!isOnline && <div role="status" className="border-b border-[#eadfbd] bg-[#fff8e8] px-5 py-3 text-center text-xs font-medium text-[#765d27]">You are offline. You can keep preparing photos and editing saved drafts. Wikimedia sign-in and uploads need an internet connection.</div>}\n      <main className="mx-auto max-w-[1440px] px-5 pb-16 pt-8 sm:px-8 sm:pt-12">
+      {!isOnline && <div role="status" className="border-b border-[#eadfbd] bg-[#fff8e8] px-5 py-3 text-center text-xs font-medium text-[#765d27]">You are offline. You can keep preparing photos and editing saved drafts. Wikimedia sign-in and uploads need an internet connection.</div>}
+      <main className="mx-auto max-w-[1440px] px-5 pb-16 pt-8 sm:px-8 sm:pt-12">
         <section className="mb-9 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
             <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#eaf1e9] px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#416b50]"><Sparkles size={13} /> Your field workspace</div>
