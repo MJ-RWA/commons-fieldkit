@@ -49,6 +49,13 @@ export function getUserFriendlyUploadError(error: unknown): UserFriendlyUploadEr
       nextStep: "Check that you took the photo yourself or have permission to publish it under a free license. Review the author, date, source and license details. If they are correct, try the Wikimedia Commons Upload Wizard to review its warning.",
     }
   }
+  if (message.includes('connect your wikimedia account') || message.includes('session has expired') || message.includes('please connect again') || message.includes('could not refresh your session')) {
+    return {
+      title: "Connect your Wikimedia account",
+      message: "FieldKit couldn't start the upload because you're signed out of Wikimedia Commons or your login session has expired. Your photos and saved details are still on this device.",
+      nextStep: "Use the account control at the top of FieldKit to connect to Wikimedia Commons, then select your photos and start the batch again.",
+    }
+  }
   if (message.includes('permissiondenied') || message.includes('upload right required')) {
     return {
       title: "Your Wikimedia account can't upload this file",
