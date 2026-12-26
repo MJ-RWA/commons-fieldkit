@@ -91,6 +91,13 @@ describe('Commons upload', () => {
     expect(details.nextStep).toContain('Upload Wizard')
   })
 
+  it('explains that contributors need to connect their Wikimedia account', () => {
+    const details = getUserFriendlyUploadError(new Error('Connect your Wikimedia account before continuing.'))
+    expect(details.title).toBe('Connect your Wikimedia account')
+    expect(details.message).toContain("you're signed out")
+    expect(details.nextStep).toContain('start the batch again')
+  })
+
   it('explains network and permission errors without exposing API codes', () => {
     const network = getUserFriendlyUploadError(new TypeError('Failed to fetch'))
     expect(network.title).toBe("Couldn't reach Wikimedia Commons")
