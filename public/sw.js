@@ -8,7 +8,7 @@ self.addEventListener('install', (event) => {
     await cache.put(APP_ROOT, response.clone())
 
     const html = await response.text()
-    const assetPaths = [...html.matchAll(/(?:src|href)="([^"]+\\.(?:js|css)(?:\\?[^"]*)?)"/g)]
+    const assetPaths = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css)(?:\?[^"]*)?)"/g)]
       .map((match) => new URL(match[1], self.location.origin).href)
     const essentialFiles = ['/manifest.webmanifest', '/icon.svg']
     await Promise.allSettled([...assetPaths, ...essentialFiles].map((url) => cache.add(url)))
