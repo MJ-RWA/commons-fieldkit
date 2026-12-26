@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/commons-upload-workflow
+      - feat/pwa-offline
   pull_request:
     branches:
       - main
