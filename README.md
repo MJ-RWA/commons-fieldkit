@@ -92,9 +92,13 @@ Supported license choices currently include CC BY-SA 4.0, CC BY 4.0, and CC0. Th
 
 Photo files and draft metadata are stored locally in the browser's IndexedDB. Drafts are not synced to a FieldKit server. Clearing browser site data or using a different browser/device can make those local drafts unavailable, so keep your original files backed up.
 
-Once the app is loaded, preparing and editing drafts can continue without a network connection. Wikimedia account connection and uploads require connectivity. This version does not yet include a service worker or cached app shell, so reopening or refreshing the app while offline is not guaranteed to work. Uploads run in the foreground, one at a time; keep FieldKit open while a batch is running. This version does not provide background upload guarantees or cross-device draft sync.
+After the first successful online visit, the service worker caches the app shell and its built JavaScript/CSS assets. FieldKit can then reopen and serve the cached app while offline. Draft preparation and editing use IndexedDB and remain local to that browser. The online/offline indicator explains when Wikimedia sign-in and uploads are unavailable. Uploads run in the foreground, one at a time; keep FieldKit open while a batch is running. This version does not provide background upload guarantees or cross-device draft sync. Browser storage can be cleared by the user or the browser, so keep original files backed up.
 
 OAuth session data is stored separately in tab-scoped `sessionStorage`. GPS metadata is not currently extracted or transmitted by FieldKit. Avoid adding sensitive location information to public descriptions unless it is appropriate and intentionally reviewed.
+
+## Deploy on Vercel
+
+Import this repository into Vercel and use the Vite defaults: build command `npm run build` and output directory `dist`. Add `VITE_WIKIMEDIA_CLIENT_ID` and `VITE_WIKIMEDIA_REDIRECT_URI` in the Vercel project environment variables. Register the exact production callback URL `https://your-domain.example/oauth/callback` in the Wikimedia OAuth consumer, then replace the example URL with your actual Vercel domain. Redeploy after changing environment variables. The included `vercel.json` routes application paths such as the OAuth callback to the Vite app.
 
 ## Validate changes
 
