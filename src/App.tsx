@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, FileImage, FolderOpen, Globe2, HardDrive, ImagePlus, Languages, Leaf, Plus, Search, ShieldCheck, Sparkles, Wifi, WifiOff, X } from 'lucide-react'
 import { deleteDraft, getDrafts, saveDraft, type DraftPhoto } from './storage'
 import WikimediaAccount from './WikimediaAccount'
+import InstallAppButton from './InstallAppButton'
 import { getUserFriendlyUploadError, licenses, uploadToCommons, validateUpload, type UserFriendlyUploadError } from './upload'
 
 type PhotoWithUrl = DraftPhoto & { previewUrl: string }
@@ -245,6 +246,7 @@ export default function App() {
             <span><span className="block text-[15px] font-bold tracking-[-0.03em]">Commons <span className="text-[#4c765e]">FieldKit</span></span><span className="block text-[10px] font-medium tracking-[0.16em] text-[#899187]">COMMUNITY MEDIA WORKSPACE</span></span>
           </a>
           <WikimediaAccount />
+          <InstallAppButton />
           <div className="hidden items-center gap-2 rounded-full border border-[#e4e9e0] bg-white px-3 py-2 text-xs font-medium text-[#637065] sm:flex">{isOnline ? <Wifi size={13} /> : <WifiOff size={13} />}{isOnline ? "Online · saved locally" : "Offline · saved locally"}</div>
           <button onClick={() => inputRef.current?.click()} className="inline-flex items-center gap-2 rounded-full bg-[#244c3a] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#183b2b]"><Plus size={16} /> <span className="hidden sm:inline">Add photos</span><span className="sm:hidden">Add</span></button>
           <input ref={inputRef} className="hidden" type="file" accept="image/*" multiple onChange={(event) => event.target.files && addFiles(event.target.files)} />
