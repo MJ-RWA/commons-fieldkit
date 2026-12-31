@@ -53,7 +53,6 @@ export default function InstallAppButton() {
 
   const userAgent = navigator.userAgent
   const isIOS = /iPad|iPhone|iPod/.test(userAgent)
-  const isSafari = isIOS && /Safari/.test(userAgent) && !/CriOS|FxiOS|EdgiOS/.test(userAgent)
 
   return (
     <div className="relative">
@@ -77,7 +76,7 @@ export default function InstallAppButton() {
             </div>
             <button type="button" onClick={() => setShowHelp(false)} aria-label="Close installation help" className="rounded-lg p-1 text-[#899187] hover:bg-[#f3f6f1]"><X size={15} /></button>
           </div>
-          {isIOS && isSafari ? (
+          {isIOS ? (
             <ol className="mt-3 list-decimal space-y-2 pl-4 text-[11px] leading-5 text-[#536453]">
               <li>Tap the Share button in Safari.</li>
               <li>Choose <strong>Add to Home Screen</strong>.</li>
