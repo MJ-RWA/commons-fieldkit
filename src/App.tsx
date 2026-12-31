@@ -240,15 +240,17 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#f7f8f5] text-[#20251f]">
       <header className="sticky top-0 z-20 border-b border-[#e8ebe4] bg-[#fbfcf9]/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-5 sm:px-8">
+        <div className="mx-auto flex min-h-[72px] max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:h-[72px] sm:flex-nowrap sm:px-8 sm:py-0">
           <a className="flex items-center gap-3" href="#" aria-label="Commons FieldKit home">
             <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#244c3a] text-white"><Leaf size={21} /></span>
             <span><span className="block text-[15px] font-bold tracking-[-0.03em]">Commons <span className="text-[#4c765e]">FieldKit</span></span><span className="block text-[10px] font-medium tracking-[0.16em] text-[#899187]">COMMUNITY MEDIA WORKSPACE</span></span>
           </a>
-          <WikimediaAccount />
-          <InstallAppButton />
-          <div className="hidden items-center gap-2 rounded-full border border-[#e4e9e0] bg-white px-3 py-2 text-xs font-medium text-[#637065] sm:flex">{isOnline ? <Wifi size={13} /> : <WifiOff size={13} />}{isOnline ? "Online · saved locally" : "Offline · saved locally"}</div>
-          <button onClick={() => inputRef.current?.click()} className="inline-flex items-center gap-2 rounded-full bg-[#244c3a] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#183b2b]"><Plus size={16} /> <span className="hidden sm:inline">Add photos</span><span className="sm:hidden">Add</span></button>
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:flex-nowrap sm:justify-end">
+            <WikimediaAccount />
+            <InstallAppButton />
+            <div className="hidden items-center gap-2 rounded-full border border-[#e4e9e0] bg-white px-3 py-2 text-xs font-medium text-[#637065] sm:flex">{isOnline ? <Wifi size={13} /> : <WifiOff size={13} />}{isOnline ? "Online · saved locally" : "Offline · saved locally"}</div>
+            <button onClick={() => inputRef.current?.click()} className="inline-flex items-center gap-2 rounded-full bg-[#244c3a] px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-[#183b2b] sm:px-4"><Plus size={16} /> <span className="hidden sm:inline">Add photos</span><span className="sm:hidden">Add</span></button>
+          </div>
           <input ref={inputRef} className="hidden" type="file" accept="image/*" multiple onChange={(event) => event.target.files && addFiles(event.target.files)} />
         </div>
       </header>
